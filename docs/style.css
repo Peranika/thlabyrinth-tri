@@ -116,18 +116,22 @@ table.list tr:target td { background: #e0607e22; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
 
 /* ボス */
-/* 行動パターン: パターン全体で1つのグリッドにし、技名列の開始位置をそろえる */
-.pattern { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px;
-  display: grid; grid-template-columns: fit-content(26em) 1fr; column-gap: 16px; }
-.pattern .blk { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0 0 12px; }
-.pattern .blk:last-child { margin-bottom: 0; }
-.pattern .ln { display: contents; }
-.pattern .ln > span { padding: 2px 0; }
-.pattern .ln.note, .pattern .ln.head { display: block; grid-column: 1 / -1; padding: 2px 0; }
-.pattern .ln.note { color: var(--warn); }
-.pattern .ln.head { font-weight: 700; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--accent); }
-.pattern .cond { color: var(--muted); }
-.pattern .act { font-weight: 500; }
+/* 行動パターン表 */
+.pattern { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 14px 10px; overflow-x: auto; }
+.ptab { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ptab th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.ptab td { padding: 4px 10px; vertical-align: top; }
+.ptab tr.sep > td { border-top: 1px solid var(--line); }
+.ptab tbody tr:first-child > td { border-top: 0; }
+.ptab tr.branch > td { border-top: 1px dashed #2c3042; }
+.ptab th { white-space: nowrap; }
+.ptab td.turn { width: 1%; white-space: nowrap; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.ptab td.cond { width: 1%; white-space: nowrap; color: var(--muted); }
+.ptab td.cond.long { white-space: normal; min-width: 18em; }
+.ptab tr.note td { color: var(--warn); }
+.ptab tr.head td { font-weight: 700; padding-top: 8px; border-left: 3px solid var(--accent); }
+.ptab tr.gap td { height: 10px; border: 0; }
+.ptab tr.gap + tr > td { border-top: 1px solid var(--line); }
 .sk { color: var(--accent2); cursor: pointer; border-bottom: 1px dotted var(--accent2); }
 .buff { color: var(--warn); cursor: help; }
 

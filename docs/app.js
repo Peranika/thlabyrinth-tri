@@ -345,17 +345,38 @@ function linkSpells(text, keys) {
   return html.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part :
     part.replace(re, (m) => `<span class="sk" data-sid="${map.get(m)}" data-tip="s:${map.get(m)}">${m}</span>`)).join("");
 }
+// 行動パターン表: ターン | 分岐条件 | 行動。同じターンの分岐はターン列を rowspan でまとめ、ターンごとに区切り線。
 function patternView(text, keys) {
-  const blocks = text.split(/\n\s*\n/);
-  return `<div class="pattern">${blocks.map((blk) => `<div class="blk">${blk.split("\n").map((ln) => {
-    ln = ln.trim(); if (!ln) return "";
-    if (ln.startsWith("■")) return `<div class="ln head">${linkSpells(ln.slice(1), keys)}</div>`;
-    // 区切りの揺れ: 「……」「…」「---」、数値範囲 + 全角空白/コロン (例: 0~24　「…」, 0～4：…)
-    let m = ln.split(/\s*(?:…+|-{3,})\s*/);
-    if (m.length < 2) { const r = /^(\d+\s*[~～]\s*\d*)\s*[：:\u3000]\s*(.+)$/.exec(ln); if (r) m = [r[1], r[2]]; }
-    if (ln.startsWith("※") || m.length < 2) return `<div class="ln note">${linkSpells(ln, keys)}</div>`;
-    return `<div class="ln"><span class="cond">${linkSpells(m[0], keys)}</span><span class="act">${linkSpells(m.slice(1).join(" … "), keys)}</span></div>`;
-  }).join("")}</div>`).join("")}</div>`;
+  const rows = [];
+  text.split(/\n\s*\n/).forEach((blk, bi) => {
+    if (bi) rows.push({ type: "gap" });
+    for (let ln of blk.split("\n")) {
+      ln = ln.trim(); if (!ln) continue;
+      if (ln.startsWith("■")) { rows.push({ type: "head", text: ln.slice(1) }); continue; }
+      // 区切りの揺れ: 「……」「…」「---」、数値範囲 + 全角空白/コロン (例: 0~24　「…」, 0～4：…)
+      let m = ln.split(/\s*(?:…+|-{3,})\s*/);
+      if (m.length < 2) { const r = /^(\d+\s*[~～]\s*\d*)\s*[：:\u3000]\s*(.+)$/.exec(ln); if (r) m = [r[1], r[2]]; }
+      if (ln.startsWith("※") || m.length < 2) { rows.push({ type: "note", text: ln }); continue; }
+      const t = /^(\d+T(?:以降)?)(?:\s*[&＆]\s*(.+))?$/.exec(m[0]);
+      rows.push({ type: "act", turn: t ? t[1] : "", cond: t ? t[2] || "" : m[0], act: m.slice(1).join(" … ") });
+    }
+  });
+  const out = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.type === "gap") { out.push('<tr class="gap"><td colspan="3"></td></tr>'); continue; }
+    if (r.type === "head") { out.push(`<tr class="sep head"><td colspan="3">${linkSpells(r.text, keys)}</td></tr>`); continue; }
+    if (r.type === "note") { out.push(`<tr class="sep note"><td colspan="3">${linkSpells(r.text, keys)}</td></tr>`); continue; }
+    let n = 1;
+    if (r.turn) while (rows[i + n]?.type === "act" && rows[i + n].turn === r.turn) n++;
+    for (let k = 0; k < n; k++) {
+      const x = rows[i + k];
+      out.push(`<tr class="${k === 0 ? "sep" : "branch"}">${k === 0 ? `<td class="turn"${n > 1 ? ` rowspan="${n}"` : ""}>${esc(x.turn)}</td>` : ""}` +
+        `<td class="cond${x.cond.length > 22 ? " long" : ""}">${linkSpells(x.cond, keys)}</td><td class="act">${linkSpells(x.act, keys)}</td></tr>`);
+    }
+    i += n - 1;
+  }
+  return `<div class="pattern"><table class="ptab"><thead><tr><th>ターン</th><th>条件</th><th>行動</th></tr></thead><tbody>${out.join("")}</tbody></table></div>`;
 }
 function pageBosses() {
   return h`<h1>ボス</h1>
