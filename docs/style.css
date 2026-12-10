@@ -55,7 +55,8 @@ a.card:hover { border-color: var(--accent2); text-decoration: none; }
 .toolbar input, .toolbar select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 .chip { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .chip.cat-物攻 { color: #ffb08a; } .chip.cat-魔攻 { color: #c9a8ff; } .chip.cat-補助 { color: #8fd0ff; } .chip.cat-回復 { color: var(--good); }
-.el { display: inline-block; min-width: 22px; text-align: center; padding: 0 5px; border-radius: 4px; font-size: 12px; font-weight: 700; color: #111; margin-right: 2px; }
+.el { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #111; margin-right: 3px; line-height: 20px; vertical-align: middle; }
+.el .ico { width: 18px; height: 18px; filter: drop-shadow(0 0 1px #0008); }
 .el-炎 { background: var(--e-炎); } .el-氷 { background: var(--e-氷); } .el-風 { background: var(--e-風); } .el-然 { background: var(--e-然); }
 .el-魔 { background: var(--e-魔); } .el-霊 { background: var(--e-霊); } .el-冥 { background: var(--e-冥); } .el-物 { background: var(--e-物); } .el-無 { background: var(--e-無); }
 
@@ -165,4 +166,17 @@ table.res td.resist { color: var(--accent2); }
 .thumb { width: 64px; height: 64px; object-fit: contain; flex: none; }
 .chara-card { display: flex !important; flex-direction: column; }
 .thumb-s { width: 100%; height: 110px; object-fit: cover; object-position: top; border-radius: 6px; margin-bottom: 6px; }
-td.name-cell { min-width: 11em; }
+td.name-cell { min-width: 13em; }
+
+/* アイコン */
+.ico { width: 18px; height: 18px; vertical-align: -4px; margin-right: 2px; }
+.ico-l { display: block; width: 26px; height: 26px; margin: 0 auto 1px; }
+table.res th span { display: block; font-size: 11px; line-height: 1.2; }
+.kv dt .ico { width: 16px; height: 16px; vertical-align: -3px; }
+td.res-cell { width: 1%; }
+.rcs { display: grid; grid-template-columns: repeat(4, max-content); gap: 2px 8px; }
+.rc { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; font-size: 12px; font-variant-numeric: tabular-nums; }
+.rc .ico { width: 18px; height: 18px; margin: 0; vertical-align: 0; }
+.rc b { font-weight: 500; }
+.rc.all { grid-column: span 2; color: var(--muted); font-size: 11px; gap: 4px; }
+.rc.all b { color: var(--text); font-size: 12px; }

@@ -7,6 +7,8 @@
     docs/img/chara/NNN.webp       プレイヤーキャラ立ち絵 (StandL)
     docs/img/chara/NNN_s.webp     バストアップ (StandS)
     docs/img/enemy/NNNNN.webp     敵グラフィック
+    docs/img/icon/*.png           能力・属性・状態異常アイコン (Party/ElemIcon.png を分割)
+    (--icons を付けるとアイコンだけ出力)
 画像の著作権はゲームの権利者にあります。公開する場合は権利者のガイドラインを確認すること。
 必要: Pillow
 """
@@ -32,6 +34,19 @@ RULES = [  # (正規表現, 出力パス, 最大辺)
     (r"Enemy/(\d{5})\.png", "enemy/{0}.webp", 640),
 ]
 
+# Party/ElemIcon.png: 48px 四方のアイコンが Party.tsv の能力名と同じ順で 28 個並ぶ
+ICON_SHEET = "Party/ElemIcon.png"
+ICON_NAMES = ["hp", "mp", "tp", "atk", "def", "mag", "mnd", "spd", "acc", "eva",
+              "fire", "ice", "wind", "nature", "magic", "spirit", "dark", "phys", "none",
+              "poison", "paralyze", "heavy", "shock", "terror", "silence", "death", "debuff", "buff"]
+
+
+def save_icons(data: bytes):
+    im = Image.open(io.BytesIO(data)).convert("RGBA")
+    os.makedirs(os.path.join(OUT, "icon"), exist_ok=True)
+    for i, name in enumerate(ICON_NAMES):
+        im.crop((i * 48, 0, i * 48 + 48, 48)).save(os.path.join(OUT, "icon", name + ".png"), optimize=True)
+
 
 def save(data: bytes, path: str, maxside: int):
     im = Image.open(io.BytesIO(data))
@@ -41,12 +56,18 @@ def save(data: bytes, path: str, maxside: int):
 
 
 def main():
-    root = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    icons_only = "--icons" in sys.argv
+    root = args[0] if args else DEFAULT_GAME
     files = {}
     for name in ("img1.dxa", "img2.dxa"):  # img2 は更新パッチ: 後勝ち
         a = DXArchive(os.path.join(root, "Content", name), PASSWORD)
         for e in a.entries:
             files[e["path"]] = (a, e)
+    a, e = files[ICON_SHEET]
+    save_icons(a.read(e))
+    if icons_only:
+        return
     n = 0
     for path, (a, e) in sorted(files.items()):
         for pat, out, side in RULES:

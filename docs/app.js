@@ -14,7 +14,25 @@ const h = (strings, ...vals) => strings.reduce((a, s, i) => a + s + (i < vals.le
 const canon = (name) => { const m = /「(.{2,}?)」/.exec(name); return m ? m[1] : name.replace(/^「|」$/g, ""); };
 const baseOf = (name) => name.split(/[:：]/)[0].replace(/[＋+]+$/, "").trim();
 
-function elChips(els) { return (els || []).map((e) => `<span class="el el-${e}">${e}</span>`).join(""); }
+// ゲームのアイコン (img/icon/*.png, Party/ElemIcon.png から切り出し)
+const ICON = { HP: "hp", MP: "mp", TP: "tp", 攻撃: "atk", 防御: "def", 魔力: "mag", 精神: "mnd", 敏捷: "spd", 命中: "acc", 回避: "eva",
+  炎: "fire", 氷: "ice", 風: "wind", 然: "nature", 魔: "magic", 霊: "spirit", 冥: "dark", 物: "phys", 無: "none",
+  猛毒: "poison", 麻痺: "paralyze", 鈍重: "heavy", 衝撃: "shock", 恐怖: "terror", 沈黙: "silence", 即死: "death", 低下: "debuff" };
+const ico = (k, cls = "ico") => (ICON[k] ? `<img class="${cls}" src="img/icon/${ICON[k]}.png" alt="${k}" onerror="this.remove()">` : "");
+function elChips(els) { return (els || []).map((e) => `<span class="el el-${e}">${ico(e)}${e}</span>`).join(""); }
+const ELEMS = ["炎", "氷", "風", "然", "魔", "霊", "冥", "物", "無"], AILS = ["猛毒", "麻痺", "鈍重", "衝撃", "恐怖", "沈黙", "即死", "低下"];
+// 装備の耐性をアイコン付きで圧縮表示 (全属性・全異常が同値ならまとめる)
+function resChips(stats) {
+  const r = Object.fromEntries(Object.entries(stats).filter(([k]) => k.endsWith("耐性")).map(([k, v]) => [k.replace("耐性", ""), v]));
+  const out = [];
+  const group = (keys, label) => {
+    const v = r[keys[0]];
+    if (v && keys.every((k) => r[k] === v)) { out.push(`<span class="rc all" title="${label}">${label}<b>${v}</b></span>`); keys.forEach((k) => delete r[k]); }
+  };
+  group(ELEMS, "全属性"); group(AILS.slice(0, 7), "全異常");
+  for (const [k, v] of Object.entries(r)) out.push(`<span class="rc" title="${k}耐性">${ico(k)}<b>${v}</b></span>`);
+  return out.length ? `<div class="rcs">${out.join("")}</div>` : "";
+}
 
 const buffIndex = new Map();
 function buffDesc(name) {
@@ -323,7 +341,7 @@ const weakList = (e) => Object.entries(e.element || {}).filter(([, v]) => v < 10
 
 function resTable(obj, label) {
   if (!obj) return "";
-  return `<table class="res"><tr><th>${label}</th>${Object.keys(obj).map((k) => `<th>${k}</th>`).join("")}</tr>
+  return `<table class="res"><tr><th>${label}</th>${Object.keys(obj).map((k) => `<th>${ico(k, "ico ico-l")}<span>${k}</span></th>`).join("")}</tr>
     <tr><td></td>${Object.values(obj).map((v) => `<td class="${v < 100 && label === "属性" ? "weak" : v > 100 ? "resist" : ""}">${v}</td>`).join("")}</tr></table>`;
 }
 function pageEnemy(id) {
@@ -362,7 +380,7 @@ function pageEquips() {
     { label: "名前", cls: "name-cell", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
     { label: "R", get: (q) => q.rank, num: true },
     ...ST.map((k) => ({ label: k, get: (q) => q.stats[k], num: true })),
-    { label: "耐性", get: (q) => resSum(q), cls: "small" },
+    { label: "耐性", get: (q) => resSum(q), fmt: (q) => resChips(q.stats), cls: "res-cell" },
     { label: "特殊効果", get: (q) => q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join(" "), fmt: (q) => q.effects.map(effText).join("<br>"), cls: "small nowrap" },
     { label: "強化ボーナス", get: (q) => (q.bonuses || []).map((b) => L(b.name)).join(" "), fmt: (q) => bonusText(q, "<br>"), cls: "small nowrap" },
     { label: "強化率", get: (q) => q.growth, num: true },
@@ -405,7 +423,7 @@ function pageEquip(id) {
   if (!q) return "<p>見つかりません</p>";
   const src = dropSources(q.id);
   return h`<div class="sub">サブ装備 #${q.id} / ランク${q.rank}${q.rarity ? " / " + q.rarity : ""} / ${q.cats.join("・")}</div><h1>${esc(L(q.name))}</h1>
-  <div class="spell"><dl class="kv">${Object.entries(q.stats).map(([k, v]) => `<dt>${k}</dt><dd>+${v}</dd>`).join("")}
+  <div class="spell"><dl class="kv">${Object.entries(q.stats).map(([k, v]) => `<dt>${ico(k.replace("耐性", ""))}${k}</dt><dd>+${v}</dd>`).join("")}
     <dt>特殊効果</dt><dd>${q.effects.map(effText).join("<br>") || "—"}</dd>
     <dt>強化上昇率</dt><dd>${q.growth}%（推定）</dd><dt>価格</dt><dd>${n0(q.price)}</dd>
     <dt>強化ボーナス</dt><dd>${bonusText(q, "<br>") || "—"}</dd></dl>
