@@ -323,6 +323,8 @@ function pageChar(id) {
 }
 
 // ---- ボス
+// 行動文の誤記で機械的に吸収できないもの: 技ID → 行動文での表記
+const SPELL_ALIAS = { 1834: ["耐え難い極炎"] };  // 7061 地獄谷: 原文「耐え難い極炎」(正: 耐え難い極炎暑)
 function bossKeys(b) {
   // 正式名由来のキー (rank 0) を、名前内の「」から抜き出したキー (rank 1) より優先する。
   // 例: 2059「反撃・「ハヌマーンの舞」」の内側「ハヌマーンの舞」は 2064 を指させる。
@@ -330,15 +332,21 @@ function bossKeys(b) {
   const put = (k, id, rank) => { if (k.length < 2) return; const o = best.get(k); if (!o || rank < o[1]) best.set(k, [id, rank]); };
   for (const id of b.spellIds) {
     const s = D.spellById.get(id); if (!s) continue;
-    const n = L(s.name).replace(/「+/g, "「");  // 原文の「「 重複 (例: 2043) を吸収
+    // 原文の「「 重複 (例: 2043)・」前の空白 (2068「インドラの雷 」) を吸収
+    const n = L(s.name).replace(/「+/g, "「").replace(/\s+」/g, "」").trim();
     const bare = n.replace(/[「」]/g, "");
     const full = new Set([n, n.replace(/^「|」$/g, ""), bare, `「${bare}」`]);
     const part = new Set();
     for (const m of n.matchAll(/「(.{2,}?)」/g)) { part.add(m[0]); part.add(m[1]); }
     // 表記揺れ (例: スペル名「ダイアモンド」/ 行動文「ダイヤモンド」)
-    const vary = (set) => { for (const k of [...set]) { set.add(k.replace(/ダイア/g, "ダイヤ")); set.add(k.replace(/ダイヤ/g, "ダイア")); } return set; };
+    // 「の」省略 (例: 術式の魔人経巻 / 行動文「術式魔人経巻」)
+    const vary = (set) => { for (const k of [...set]) { set.add(k.replace(/ダイア/g, "ダイヤ")); set.add(k.replace(/ダイヤ/g, "ダイア")); if (/^[^の]{2,}の[^の]{2,}$/.test(k)) set.add(k.replace("の", ""));
+      // 全角数字・全角空白 (アポロ１３ / 永夜返し　-明けの明星-)、鷺/鷲 の誤記 (片翼の白鷺)
+      const h = k.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0)).replace(/\u3000/g, " ");
+      set.add(h); if (/鷺/.test(h)) set.add(h.replace(/鷺/g, "鷲")); } return set; };
     for (const k of vary(full)) put(k, id, 0);
     for (const k of vary(part)) put(k, id, 1);
+    for (const k of SPELL_ALIAS[id] || []) put(k, id, 0);
   }
   return [...best].map(([k, [id]]) => [k, id]).sort((a, b) => b[0].length - a[0].length);
 }
@@ -347,8 +355,8 @@ function linkSpells(text, keys) {
   if (!keys.length) return html;
   const map = new Map(keys.map(([k, id]) => [esc(k), id]));
   const re = new RegExp([...map.keys()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
-  // タグの中は置換しない
-  return html.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part :
+  // タグの中と [バフ名] は置換しない
+  return html.split(/(<span class="buff"[^>]*>[^<]*<\/span>|<[^>]+>)/).map((part) => part.startsWith("<") ? part :
     part.replace(re, (m) => `<span class="sk" data-sid="${map.get(m)}" data-tip="s:${map.get(m)}">${m}</span>`)).join("");
 }
 // 行動パターン表: ターン | 分岐条件 | 行動。同じターンの分岐はターン列を rowspan でまとめ、ターンごとに区切り線。
@@ -367,22 +375,32 @@ function patternView(text, keys) {
       rows.push({ type: "act", turn: t ? t[1] : "", cond: t ? t[2] || "" : m[0], act: m.slice(1).join(" … ") });
     }
   });
-  const out = [];
-  for (let i = 0; i < rows.length; i++) {
-    const r = rows[i];
-    if (r.type === "gap") { out.push('<tr class="gap"><td colspan="3"></td></tr>'); continue; }
-    if (r.type === "head") { out.push(`<tr class="sep head"><td colspan="3">${linkSpells(r.text, keys)}</td></tr>`); continue; }
-    if (r.type === "note") { out.push(`<tr class="sep note"><td colspan="3">${linkSpells(r.text, keys)}</td></tr>`); continue; }
-    let n = 1;
-    if (r.turn) while (rows[i + n]?.type === "act" && rows[i + n].turn === r.turn) n++;
-    for (let k = 0; k < n; k++) {
-      const x = rows[i + k];
-      out.push(`<tr class="${k === 0 ? "sep" : "branch"}">${k === 0 ? `<td class="turn"${n > 1 ? ` rowspan="${n}"` : ""}>${esc(x.turn)}</td>` : ""}` +
-        `<td class="cond${x.cond.length > 22 ? " long" : ""}">${linkSpells(x.cond, keys)}</td><td class="act">${linkSpells(x.act, keys)}</td></tr>`);
-    }
-    i += n - 1;
+  // ■見出し・空行ブロックごとに独立したテーブルへ分割
+  const secs = [{ head: null, rows: [] }];
+  for (const r of rows) {
+    const cur = secs[secs.length - 1];
+    if (r.type === "gap") { if (cur.rows.length || cur.head) secs.push({ head: null, rows: [] }); continue; }
+    if (r.type === "head") { if (cur.rows.length || cur.head) secs.push({ head: r.text, rows: [] }); else cur.head = r.text; continue; }
+    cur.rows.push(r);
   }
-  return `<div class="pattern"><table class="ptab"><thead><tr><th>ターン</th><th>条件</th><th>行動</th></tr></thead><tbody>${out.join("")}</tbody></table></div>`;
+  const table = (rs) => {
+    const out = [];
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      if (r.type === "note") { out.push(`<tr class="sep note"><td colspan="3">${linkSpells(r.text, keys)}</td></tr>`); continue; }
+      let n = 1;
+      if (r.turn) while (rs[i + n]?.type === "act" && rs[i + n].turn === r.turn) n++;
+      for (let k = 0; k < n; k++) {
+        const x = rs[i + k];
+        out.push(`<tr class="${k === 0 ? "sep" : "branch"}">${k === 0 ? `<td class="turn"${n > 1 ? ` rowspan="${n}"` : ""}>${esc(x.turn)}</td>` : ""}` +
+          `<td class="cond${x.cond.length > 22 ? " long" : ""}">${linkSpells(x.cond, keys)}</td><td class="act">${linkSpells(x.act, keys)}</td></tr>`);
+      }
+      i += n - 1;
+    }
+    return `<table class="ptab"><thead><tr><th>ターン</th><th>条件</th><th>行動</th></tr></thead><tbody>${out.join("")}</tbody></table>`;
+  };
+  return secs.filter((x) => x.rows.length || x.head).map((x) =>
+    `<div class="pattern">${x.head ? `<div class="phead">${linkSpells(x.head, keys)}</div>` : ""}${x.rows.length ? table(x.rows) : ""}</div>`).join("");
 }
 function pageBosses() {
   return h`<h1>ボス</h1>

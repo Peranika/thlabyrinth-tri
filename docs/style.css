@@ -129,9 +129,8 @@ table.list tr:target td { background: #e0607e22; }
 .ptab td.cond { width: 1%; white-space: nowrap; color: var(--muted); }
 .ptab td.cond.long { white-space: normal; min-width: 18em; }
 .ptab tr.note td { color: var(--warn); }
-.ptab tr.head td { font-weight: 700; padding-top: 8px; border-left: 3px solid var(--accent); }
-.ptab tr.gap td { height: 10px; border: 0; }
-.ptab tr.gap + tr > td { border-top: 1px solid var(--line); }
+.pattern + .pattern { margin-top: 22px; }
+.phead { font-weight: 700; font-size: 14px; margin: 4px -14px 4px; padding: 6px 12px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .sk { color: var(--accent2); cursor: pointer; border-bottom: 1px dotted var(--accent2); }
 .buff { color: var(--warn); cursor: help; }
 
