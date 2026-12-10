@@ -3,5 +3,3 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# ゲーム画像 (公開前に権利面を確認すること)
-docs/img/
