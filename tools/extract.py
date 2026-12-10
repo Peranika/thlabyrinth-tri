@@ -133,7 +133,11 @@ def build_items(g: "Game"):
             "growth": num(r[45]),
             "price": num(r[46]),
             "effects": [e for e in (effect_record(g, num(r[k])) for k in range(48, 52)) if e],
-            "materials": [{"item": 500 + num(r[k]) // 1000, "n": num(r[k]) % 1000} for k in range(52, 55) if num(r[k])],
+            # 列52〜54: 強化Lv3/6/9 で加算される特殊効果 (SpecialEffect 行番号×1000 + 効果量)。
+            # exe 内で 強化Lv>=3,6,9 のとき (code/1000, code%1000) を効果加算関数に渡している。
+            "bonuses": [{"lv": 3 * (k - 51), "id": num(r[k]) // 1000,
+                         "name": g.both("SpecialEffect.csv", num(r[k]) // 1000), "value": num(r[k]) % 1000}
+                        for k in range(52, 55) if num(r[k])],
             "rank": num(r[55]) - 513 if num(r[55]) else 0,
             "desc": {"ja": clean(r[56]) if len(r) > 56 else "", "en": clean(se_en.get(i, 56))},
         })

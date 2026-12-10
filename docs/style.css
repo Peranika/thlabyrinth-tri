@@ -11,8 +11,10 @@
   --warn: #f0c060;
   --e-炎: #ff7a5c; --e-氷: #7fd8ff; --e-風: #8be08b; --e-然: #c7a46a; --e-魔: #c08bff;
   --e-霊: #ffe27a; --e-冥: #9b8cb8; --e-物: #c8c8c8; --e-無: #ffffff;
+  --hh: 50px; /* 固定ヘッダの高さ (app.js が実測値で上書き) */
   font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
 }
+body, input, select, button, textarea { font-family: inherit; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6; }
 a { color: var(--accent2); text-decoration: none; }
@@ -80,7 +82,7 @@ details > summary { cursor: pointer; color: var(--muted); }
 /* スキル表 */
 table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
 table.list th, table.list td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
-table.list th { color: var(--muted); font-weight: 500; background: var(--panel); position: sticky; top: 50px; }
+table.list th { color: var(--muted); font-weight: 500; background: var(--panel); position: sticky; top: var(--hh); z-index: 2; box-shadow: inset 0 -1px 0 var(--line); }
 table.list td.desc-cell { white-space: pre-wrap; }
 table.list tr.group td { background: var(--panel2); font-weight: 700; }
 table.list tr:target td { background: #e0607e22; }
@@ -112,9 +114,27 @@ table.list tr:target td { background: #e0607e22; }
 .sk { color: var(--accent2); cursor: pointer; border-bottom: 1px dotted var(--accent2); }
 .buff { color: var(--warn); cursor: help; }
 
-.pop { position: fixed; z-index: 50; max-width: 420px; background: #0d0e14; border: 1px solid var(--accent2); border-radius: 8px;
-  padding: 10px 12px; font-size: 13px; box-shadow: 0 8px 30px #000a; pointer-events: none; white-space: pre-wrap; }
-.pop .spell { border: 0; padding: 0; background: none; }
+/* ポップアップ */
+.pop { position: fixed; z-index: 50; width: max-content; max-width: min(460px, calc(100vw - 16px)); pointer-events: none;
+  opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
+.pop.show { opacity: 1; transform: none; }
+.tip { --kc: var(--accent2); background: linear-gradient(180deg, #232638 0%, #181a24 100%); border: 1px solid #3b4160;
+  border-top: 3px solid var(--kc); border-radius: 12px; box-shadow: 0 14px 40px #000c, inset 0 1px 0 #ffffff0d; overflow: hidden; font-size: 13px; }
+.tip.k-spell { --kc: #a58bff; } .tip.k-buff { --kc: var(--warn); } .tip.k-skill { --kc: var(--accent2); }
+.tip-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 18%, transparent), transparent 70%); }
+.tip-kind { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px;
+  color: #12131a; background: var(--kc); }
+.tip-title { font-weight: 700; font-size: 15px; line-height: 1.35; color: #fff; }
+.tip-pre { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+.tip-id { margin-left: auto; padding-left: 10px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.tip-meta { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 8px; color: var(--muted); font-size: 12px; }
+.tip-meta > span { background: #ffffff0a; border: 1px solid #ffffff12; border-radius: 6px; padding: 0 7px; }
+.tip-meta b { color: var(--text); font-weight: 700; }
+.tip-sec { padding: 8px 14px; border-top: 1px solid #ffffff10; background: #00000026; }
+.tip-sec .kv { font-size: 12px; gap: 2px 14px; margin: 0; }
+.tip-body { padding: 10px 14px 12px; border-top: 1px solid #ffffff10; white-space: pre-wrap; line-height: 1.75; color: #d9dcea; }
+.chip.lv { color: var(--good); border-color: #2f5a3c; font-size: 11px; }
 
 .note-box { background: #2a2416; border: 1px solid #5a4a20; color: #f0dca0; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
 @media (max-width: 700px) {
@@ -124,7 +144,9 @@ table.list tr:target td { background: #e0607e22; }
 }
 
 /* 表・画像 */
-.table-wrap { overflow-x: auto; }
+.table-wrap { overflow: auto; max-height: calc(100vh - var(--hh) - 24px); border: 1px solid var(--line); border-radius: 10px; }
+.table-wrap table.list th { top: 0; }
+.table-wrap table.list tr:last-child td { border-bottom: 0; }
 table.sortable th { cursor: pointer; user-select: none; white-space: nowrap; }
 table.sortable th:hover { color: var(--text); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -143,3 +165,4 @@ table.res td.resist { color: var(--accent2); }
 .thumb { width: 64px; height: 64px; object-fit: contain; flex: none; }
 .chara-card { display: flex !important; flex-direction: column; }
 .thumb-s { width: 100%; height: 110px; object-fit: cover; object-position: top; border-radius: 6px; margin-bottom: 6px; }
+td.name-cell { min-width: 11em; }

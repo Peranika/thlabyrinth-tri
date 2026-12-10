@@ -26,9 +26,46 @@ function decorate(text) {
   // [バフ名] にツールチップ
   return esc(text).replace(/\[([^\]]+)\]/g, (m, n) => {
     const b = buffDesc(n);
-    return b ? `<span class="buff" title="${esc(L(b.desc))}">[${n}]</span>` : `<span class="buff">[${n}]</span>`;
+    return b ? `<span class="buff" data-tip="b:${esc(n)}">[${n}]</span>` : `<span class="buff">[${n}]</span>`;
   });
 }
+
+// ------------------------------------------------------------ popup (ツールチップ)
+const tipReg = new Map();
+function tipCard({ kind, kc = "", title, id = "", meta = [], body = "", extra = "" }) {
+  return `<div class="tip ${kc}"><div class="tip-head">${kind ? `<span class="tip-kind">${esc(kind)}</span>` : ""}
+    <span class="tip-title">${title}</span>${id ? `<span class="tip-id">${esc(id)}</span>` : ""}</div>
+    ${meta.length ? `<div class="tip-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
+    ${extra ? `<div class="tip-sec">${extra}</div>` : ""}${body ? `<div class="tip-body">${body}</div>` : ""}</div>`;
+}
+function spellTip(s) {
+  const meta = [`MP <b>${s.mp || 0}</b>`];
+  if (s.range) meta.push(esc(s.range.label + (s.range.mod ? `（${s.range.mod}※）` : "")));
+  if (s.element?.length) meta.push(elChips(s.element));
+  return tipCard({ kind: s.cat || "スペル", kc: "k-spell", title: esc(L(s.name)), id: `#${s.id}`, meta,
+    extra: spellFacts(s, true), body: L(s.desc) ? decorate(L(s.desc)) : "" });
+}
+function buffTip(n) {
+  const b = buffDesc(n);
+  return b && tipCard({ kind: "効果", kc: "k-buff", title: esc(L(b.name) || n), body: esc(L(b.desc)) });
+}
+function tipHtml(key) {
+  if (key.startsWith("b:")) return buffTip(key.slice(2));
+  if (key.startsWith("s:")) { const s = D.spellById.get(+key.slice(2)); return s && spellTip(s); }
+  return tipReg.get(key);
+}
+function showTip(el) {
+  const html = tipHtml(el.dataset.tip);
+  if (!html) return;
+  pop.innerHTML = html;
+  pop.hidden = false;
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  const left = Math.max(8, Math.min(r.left, innerWidth - pw - 12));
+  const top = r.bottom + 8 + ph > innerHeight - 8 ? Math.max(8, r.top - ph - 8) : r.bottom + 8;
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+  requestAnimationFrame(() => pop.classList.add("show"));
+}
+function hideTip() { pop.classList.remove("show"); pop.hidden = true; }
 
 // ------------------------------------------------------------ spell card
 function powerText(p) {
@@ -36,12 +73,14 @@ function powerText(p) {
   const parts = Object.entries(p.stats).map(([k, v]) => `${k} ${v}%`);
   return parts.join(" + ") || "—";
 }
-function spellFacts(s) {
+function spellFacts(s, compact = false) {
   const rows = [];
-  rows.push(["消費MP", s.mp || 0]);
   const r = s.range ? s.range.label + (s.range.mod ? `（${s.range.mod}※）` : "") : "";
-  rows.push(["範囲", r]);
-  if (s.element?.length) rows.push(["属性", elChips(s.element)]);
+  if (!compact) {
+    rows.push(["消費MP", s.mp || 0]);
+    rows.push(["範囲", r]);
+    if (s.element?.length) rows.push(["属性", elChips(s.element)]);
+  }
   if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", esc(powerText(s.power))]);
   if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${k} ${v}%`).join(" + ")]);
   if (s.rate) rows.push([s.power?.kind === "heal" ? "回復倍率" : "ダメ倍率", `${s.rate}%`]);
@@ -56,6 +95,7 @@ function spellFacts(s) {
   if (s.tp) rows.push(["消費TP", s.tp]);
   if (s.drate && (s.drate[0] !== 95 || s.drate[1] !== 105) && s.power) rows.push(["乱数幅", `${s.drate[0]}〜${s.drate[1]}%`]);
   if (s.cost) rows.push(["取得コスト", `${s.cost} pts`]);
+  if (!rows.length) return "";
   return `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
 }
 function spellCard(s, opts = {}) {
@@ -133,8 +173,14 @@ function treeView(nodes, lookup, opts = {}) {
     const full = L(s.name), parts = full.split(/[:：]/);
     const label = parts.length > 1 ? `<span class="k">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full);
     const isSpell = n.id < 2000 && !opts.training;
+    const key = `n:${opts.training ? "t" : ""}${n.id}`;
+    tipReg.set(key, isSpell ? spellTip(s) : tipCard({
+      kind: opts.training ? "鍛練" : "スキル", kc: "k-skill",
+      title: parts.length > 1 ? `<span class="tip-pre">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full),
+      id: `#${n.id}`, meta: [s.cost != null ? `取得コスト <b>${s.cost}</b> pt` : "", s.shared ? "他キャラと共通" : ""].filter(Boolean),
+      body: decorate(L(s.desc)) }));
     return `<div class="node${isSpell ? " spell-node" : ""}${s.shared ? " shared" : ""}" data-id="${n.id}" data-jump="${isSpell ? "sp" : "sk"}-${n.id}"
-      style="left:${n.col * W}px;top:${n.row * H}px" title="${esc(full + "\n" + L(s.desc))}">${label}<span class="c">${s.cost ?? ""}</span></div>`;
+      data-tip="${key}" style="left:${n.col * W}px;top:${n.row * H}px">${label}<span class="c">${s.cost ?? ""}</span></div>`;
   }).join("");
   return `<div class="tree-wrap"><div class="tree" style="width:${cols * W}px;height:${rows * H}px">
     <svg width="${cols * W}" height="${rows * H}">${lines.join("")}</svg>${boxes}</div></div>`;
@@ -189,7 +235,7 @@ function linkSpells(text, keys) {
   const re = new RegExp([...map.keys()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
   // タグの中は置換しない
   return html.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part :
-    part.replace(re, (m) => `<span class="sk" data-sid="${map.get(m)}">${m}</span>`)).join("");
+    part.replace(re, (m) => `<span class="sk" data-sid="${map.get(m)}" data-tip="s:${map.get(m)}">${m}</span>`)).join("");
 }
 function patternView(text, keys) {
   const blocks = text.split(/\n\s*\n/);
@@ -308,15 +354,17 @@ const pageBoss = pageEnemy;
 function effText(e) {
   return e.unique ? '<span class="chip">固有効果</span>' : `${esc(L(e.name))}<span class="muted">Lv${e.lv}</span>`;
 }
+const bonusText = (q, sep) => (q.bonuses || []).map((b) => `<span class="chip lv">強化Lv${b.lv}</span> ${esc(L(b.name))} <span class="muted">+${b.value}</span>`).join(sep);
 function pageEquips() {
   const ST = ["HP", "MP", "TP", "攻撃", "防御", "魔力", "精神", "敏捷", "命中", "回避"];
   const resSum = (q) => Object.entries(q.stats).filter(([k]) => k.endsWith("耐性")).map(([k, v]) => `${k.replace("耐性", "")}${v}`).join(" ");
   const cols = [
-    { label: "名前", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
+    { label: "名前", cls: "name-cell", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
     { label: "R", get: (q) => q.rank, num: true },
     ...ST.map((k) => ({ label: k, get: (q) => q.stats[k], num: true })),
     { label: "耐性", get: (q) => resSum(q), cls: "small" },
-    { label: "特殊効果", get: (q) => q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join(" "), fmt: (q) => q.effects.map(effText).join("<br>"), cls: "small" },
+    { label: "特殊効果", get: (q) => q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join(" "), fmt: (q) => q.effects.map(effText).join("<br>"), cls: "small nowrap" },
+    { label: "強化ボーナス", get: (q) => (q.bonuses || []).map((b) => L(b.name)).join(" "), fmt: (q) => bonusText(q, "<br>"), cls: "small nowrap" },
     { label: "強化率", get: (q) => q.growth, num: true },
     { label: "価格", get: (q) => q.price, num: true, fmt: (q) => n0(q.price) },
     { label: "カテゴリ", get: (q) => q.cats.join("・"), cls: "small" },
@@ -333,12 +381,12 @@ function pageEquips() {
     };
     f.oninput = c.onchange = s.onchange = r.onchange = upd; upd();
   });
-  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・素材・ドロップ元）。</p>
+  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・強化ボーナス・ドロップ元）。</p>
   <div class="toolbar"><input id="qf" placeholder="名前・効果で絞り込み">
     <select id="qc"><option value="">カテゴリ: すべて</option>${cats.map((x) => `<option>${x}</option>`).join("")}</select>
     <select id="qs"><option value="">能力: すべて</option>${stats.map((x) => `<option>${x}</option>`).join("")}</select>
     <select id="qr"><option value="">ランク: すべて</option><option value="1">R1</option><option value="2">R2</option><option value="3">R3</option><option>ユニーク</option><option>レジェンダリー</option></select></div>
-  ${sortTable("equips", cols, D.equips.sub, { text: (q) => L(q.name) + q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join("") + q.cats.join("") })}
+  ${sortTable("equips", cols, D.equips.sub, { text: (q) => L(q.name) + q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join("") + (q.bonuses || []).map((b) => L(b.name)).join("") + q.cats.join("") })}
   <h2>メイン装備（キャラ別）</h2>
   ${sortTable("mains", [
     { label: "キャラ", get: (m) => m.char, fmt: (m) => `<a href="#/char/${m.char}">${esc(L(D.characters.find((c) => c.id === m.char)?.name))}</a>` },
@@ -360,7 +408,7 @@ function pageEquip(id) {
   <div class="spell"><dl class="kv">${Object.entries(q.stats).map(([k, v]) => `<dt>${k}</dt><dd>+${v}</dd>`).join("")}
     <dt>特殊効果</dt><dd>${q.effects.map(effText).join("<br>") || "—"}</dd>
     <dt>強化上昇率</dt><dd>${q.growth}%（推定）</dd><dt>価格</dt><dd>${n0(q.price)}</dd>
-    <dt>素材</dt><dd>${q.materials.map((m) => `${itemLink(m.item)} ×${m.n}`).join("<br>") || "—"}</dd></dl>
+    <dt>強化ボーナス</dt><dd>${bonusText(q, "<br>") || "—"}</dd></dl>
     ${L(q.desc) ? `<div class="desc">${esc(L(q.desc))}</div>` : ""}</div>
   <h2>ドロップする敵 (${src.length})</h2>
   ${src.length ? `<table class="list"><tbody>${src.map(({ e, rate }) => `<tr><td><a href="#/enemy/${e.id}">${esc(L(e.name))}</a>${e.boss ? ' <span class="chip boss">BOSS</span>' : ""}</td><td class="num">${(rate / 100).toFixed(2)}%</td></tr>`).join("")}</tbody></table>` : '<p class="muted">敵からのドロップなし（ショップ・宝箱など）</p>'}`;
@@ -437,7 +485,7 @@ function pageAbout() {
     <dt>能力値</dt><dd>SubEquip.tsv の28列。最後の2列「低下耐性」「MP回復」は推定。</dd>
     <dt>特殊効果</dt><dd>コード 5XXYY = SpecialEffect.csv の XX 行目の効果 Lv YY。5万未満のコードは装備固有効果（詳細はゲーム内表示のみ）。</dd>
     <dt>強化率</dt><dd>強化による基本効果上昇率と推定。</dd>
-    <dt>素材</dt><dd>コード = 素材番号×1000 + 個数。</dd>
+    <dt>強化ボーナス</dt><dd>SubEquip.tsv の3列。コード = SpecialEffect.csv の行番号×1000 + 効果量で、装備の強化Lvが 3 / 6 / 9 に達すると順に加算される（実行ファイルの処理で確認）。</dd>
   </dl>
   <h2>スペル数値の読み方</h2>
   <dl class="kv">
@@ -484,6 +532,7 @@ function route() {
     training: pageTraining, buffs: pageBuffs, about: pageAbout, search: pageSearch };
   const fn = pages[seg[0] || ""] || pageHome;
   const params = new URLSearchParams(anchor && anchor.includes("=") ? anchor : "");
+  hideTip(); tipReg.clear();
   app.innerHTML = fn(seg[1], params);
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", !!seg[0] && (a.dataset.nav === seg[0] || a.dataset.nav === seg[0] + "s" || a.dataset.nav === seg[0] + "es")));
   bindFilter();
@@ -518,19 +567,14 @@ app.addEventListener("click", (e) => {
   if (sk) jump("sp-" + sk.dataset.sid);
 });
 app.addEventListener("mouseover", (e) => {
-  const sk = e.target.closest(".sk");
-  if (sk) {
-    pop.innerHTML = spellCard(D.spellById.get(+sk.dataset.sid));
-    pop.hidden = false;
-    const r = sk.getBoundingClientRect();
-    pop.style.left = Math.min(r.left, innerWidth - 440) + "px";
-    pop.style.top = (r.bottom + 6 + 300 > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 6) : r.bottom + 6) + "px";
-  }
+  const t = e.target.closest("[data-tip]");
+  if (t && !t.contains(e.relatedTarget)) showTip(t);
   const node = e.target.closest(".node");
   if (node) highlight(node.dataset.id, true);
 });
 app.addEventListener("mouseout", (e) => {
-  if (e.target.closest(".sk")) pop.hidden = true;
+  const t = e.target.closest("[data-tip]");
+  if (t && !t.contains(e.relatedTarget)) hideTip();
   const node = e.target.closest(".node");
   if (node) highlight(node.dataset.id, false);
 });
@@ -551,6 +595,10 @@ document.getElementById("lang").addEventListener("click", () => {
   route();
 });
 window.addEventListener("hashchange", route);
+// 固定ヘッダの高さを CSS 変数へ (折り返しで高さが変わるため)
+const hdr = document.querySelector(".site-header");
+new ResizeObserver(() => document.documentElement.style.setProperty("--hh", hdr.offsetHeight + "px")).observe(hdr);
+window.addEventListener("scroll", hideTip, { passive: true });
 
 // ------------------------------------------------------------ boot
 Promise.all(FILES.map((f) => fetch(`data/${f}.json`).then((r) => r.json()))).then((res) => {
