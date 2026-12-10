@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>東方の迷宮tri データベース</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="#/">東方の迷宮tri <span>DB</span></a>
+  <nav>
+    <a href="#/chars" data-nav="chars">キャラクター</a>
+    <a href="#/enemies" data-nav="enemies">敵</a>
+    <a href="#/bosses" data-nav="bosses">ボス</a>
+    <a href="#/equips" data-nav="equips">装備</a>
+    <a href="#/drops" data-nav="drops">ドロップ</a>
+    <a href="#/learn" data-nav="learn">習得スペル</a>
+    <a href="#/training" data-nav="training">鍛練ツリー</a>
+    <a href="#/buffs" data-nav="buffs">バフ・状態異常</a>
+  </nav>
+  <form class="search" id="search-form">
+    <input id="search" type="search" placeholder="スペル・スキル・敵・装備を検索" autocomplete="off">
+  </form>
+  <button id="lang" class="lang" title="表示言語">JA / EN</button>
+</header>
+<main id="app"><p class="loading">読み込み中…</p></main>
+<footer class="site-footer">
+  ゲームデータ (テキスト表・実行ファイル) から自動抽出した非公式データベースです。
+  数値の意味の一部は推定を含みます（<a href="#/about">凡例・注意事項</a>）。
+</footer>
+<div id="pop" class="pop" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

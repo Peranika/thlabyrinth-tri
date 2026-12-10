@@ -1,0 +1,567 @@
+"use strict";
+/* 東方の迷宮tri データベース — 静的 SPA。データは data/*.json (tools/extract.py で生成) */
+
+const FILES = ["characters", "enemies", "enemySpells", "learnables", "training", "commonActions", "buffs", "items", "equips", "meta"];
+const D = {};
+let lang = localStorage.getItem("lang") || "ja";
+const app = document.getElementById("app");
+const pop = document.getElementById("pop");
+
+// ------------------------------------------------------------ util
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const L = (o) => (o ? (lang === "en" ? o.en || o.ja : o.ja || o.en) || "" : "");
+const h = (strings, ...vals) => strings.reduce((a, s, i) => a + s + (i < vals.length ? vals[i] ?? "" : ""), "");
+const canon = (name) => { const m = /「(.{2,}?)」/.exec(name); return m ? m[1] : name.replace(/^「|」$/g, ""); };
+const baseOf = (name) => name.split(/[:：]/)[0].replace(/[＋+]+$/, "").trim();
+
+function elChips(els) { return (els || []).map((e) => `<span class="el el-${e}">${e}</span>`).join(""); }
+
+const buffIndex = new Map();
+function buffDesc(name) {
+  if (buffIndex.has(name)) return buffIndex.get(name);
+  const k = name.replace(/[\d.%％]+.*$/, "").replace(/\/.*$/, "").replace(/(上昇|低下)$/, "$1");
+  return buffIndex.get(k) || buffIndex.get(name.split("/")[0]) || null;
+}
+function decorate(text) {
+  // [バフ名] にツールチップ
+  return esc(text).replace(/\[([^\]]+)\]/g, (m, n) => {
+    const b = buffDesc(n);
+    return b ? `<span class="buff" title="${esc(L(b.desc))}">[${n}]</span>` : `<span class="buff">[${n}]</span>`;
+  });
+}
+
+// ------------------------------------------------------------ spell card
+function powerText(p) {
+  if (!p) return "";
+  const parts = Object.entries(p.stats).map(([k, v]) => `${k} ${v}%`);
+  return parts.join(" + ") || "—";
+}
+function spellFacts(s) {
+  const rows = [];
+  rows.push(["消費MP", s.mp || 0]);
+  const r = s.range ? s.range.label + (s.range.mod ? `（${s.range.mod}※）` : "") : "";
+  rows.push(["範囲", r]);
+  if (s.element?.length) rows.push(["属性", elChips(s.element)]);
+  if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", esc(powerText(s.power))]);
+  if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${k} ${v}%`).join(" + ")]);
+  if (s.rate) rows.push([s.power?.kind === "heal" ? "回復倍率" : "ダメ倍率", `${s.rate}%`]);
+  if (s.hit) rows.push(["命中補正", s.hit >= 10000 ? "必中" : (s.hit > 0 ? "+" : "") + s.hit]);
+  if (s.delay) rows.push(["発動後行動値", s.delay < 0 ? "—" : s.delay]);
+  const cond = [];
+  if (s.ct) cond.push(`発動後${s.ct}ターン再使用不能`);
+  if (s.turnMultiple) cond.push(`行動回数が${s.turnMultiple}の倍数時にのみ発動可能`);
+  if (s.turnMin) cond.push(`行動回数が${s.turnMin}以上の時にのみ発動可能`);
+  if (s.turnCost) cond.push(s.turnCost >= 99 ? "発動後に行動回数を全消費" : `発動時に行動回数を${s.turnCost}消費`);
+  if (cond.length) rows.push(["制限", cond.join("<br>")]);
+  if (s.tp) rows.push(["消費TP", s.tp]);
+  if (s.drate && (s.drate[0] !== 95 || s.drate[1] !== 105) && s.power) rows.push(["乱数幅", `${s.drate[0]}〜${s.drate[1]}%`]);
+  if (s.cost) rows.push(["取得コスト", `${s.cost} pts`]);
+  return `<dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>`;
+}
+function spellCard(s, opts = {}) {
+  const ups = opts.upgrades || [];
+  return h`<div class="spell" id="sp-${s.id}" data-sid="${s.id}">
+    <div class="head">${s.cat ? `<span class="chip cat-${s.cat}">${s.cat}</span>` : ""}
+      <span class="name">${esc(L(s.name))}</span>${s.shared ? '<span class="chip">共通</span>' : ""}
+      <span class="id">#${s.id}</span></div>
+    ${spellFacts(s)}
+    ${L(s.desc) ? `<div class="desc">${decorate(L(s.desc))}</div>` : ""}
+    ${s.condition ? `<div class="desc"><b>習得条件:</b> ${esc(L(s.condition))}</div>` : ""}
+    ${ups.length ? `<div class="upgrades"><span class="muted small">強化スキル</span><ul>${ups.map((u) =>
+      `<li><a href="javascript:void 0" data-jump="sk-${u.id}">${esc(L(u.name).split(/[:：]/).slice(1).join(":") || L(u.name))}</a>
+       <span class="muted small">(${u.cost}pt)</span> — ${decorate(L(u.desc))}</li>`).join("")}</ul></div>` : ""}
+  </div>`;
+}
+
+// ------------------------------------------------------------ pages
+function pageHome() {
+  const c = D.characters, sp = c.reduce((a, x) => a + x.spells.length, 0), sk = c.reduce((a, x) => a + x.skills.length, 0);
+  return h`<h1>東方の迷宮tri データベース</h1>
+  <p class="sub">ゲームデータから直接抽出したキャラクター・スペル・スキル・ボス行動の資料集。</p>
+  <div class="grid" style="margin-top:16px">
+    <a class="card" href="#/chars"><div class="t">キャラクター</div><div class="s">${c.length}人 / スペル${sp} / スキル${sk}</div></a>
+    <a class="card" href="#/enemies"><div class="t">敵</div><div class="s">${D.enemies.length}種（能力値・耐性・ドロップ）</div></a>
+    <a class="card" href="#/bosses"><div class="t">ボス行動パターン</div><div class="s">${D.bosses.length}体</div></a>
+    <a class="card" href="#/equips"><div class="t">装備</div><div class="s">サブ装備${D.equips.sub.length} / メイン装備${D.equips.main.length}</div></a>
+    <a class="card" href="#/drops"><div class="t">ドロップテーブル</div><div class="s">敵×アイテム</div></a>
+    <a class="card" href="#/learn"><div class="t">習得スペル</div><div class="s">${D.learnables.length}種</div></a>
+    <a class="card" href="#/training"><div class="t">鍛練ツリー</div><div class="s">${D.training.skills.length}スキル</div></a>
+    <a class="card" href="#/buffs"><div class="t">バフ・状態異常</div><div class="s">${D.buffs.length}件</div></a>
+    <a class="card" href="#/about"><div class="t">凡例・注意事項</div><div class="s">数値の読み方</div></a>
+  </div>
+  <h2>共通行動</h2><div class="spells">${D.commonActions.map((s) => spellCard(s)).join("")}</div>`;
+}
+
+function pageChars() {
+  return h`<h1>キャラクター</h1>
+  <div class="toolbar"><input id="f" placeholder="名前で絞り込み"></div>
+  <div class="grid" id="list">${D.characters.map((c) => h`<a class="card chara-card" href="#/char/${c.id}" data-q="${esc(L(c.name) + L(c.fullName) + L(c.className))}">${imgTag(charaImg(c.id, "_s"), "thumb-s")}
+    <div class="s">No.${c.id} ${esc(L(c.className))}</div><div class="t">${esc(L(c.fullName))}</div>
+    <div class="s">スペル${c.spells.length} / スキル${c.skills.length}</div></a>`).join("")}</div>`;
+}
+
+function groupSkills(c) {
+  // スペル強化スキルをスペルに紐付け、残りはパッシブとしてベース名でまとめる
+  const spellByCanon = new Map(c.spells.map((s) => [canon(s.name.ja), s]));
+  const ups = new Map(), passive = [];
+  for (const k of c.skills) {
+    const b = baseOf(k.name.ja), sp = spellByCanon.get(canon(b));
+    if (sp && b !== k.name.ja) { (ups.get(sp.id) || ups.set(sp.id, []).get(sp.id)).push(k); }
+    else passive.push(k);
+  }
+  const groups = [];
+  for (const k of passive) {
+    const b = baseOf(k.name.ja);
+    let g = groups.find((x) => x.base === b);
+    if (!g) groups.push((g = { base: b, items: [] }));
+    g.items.push(k);
+  }
+  return { ups, groups };
+}
+
+function treeView(nodes, lookup, opts = {}) {
+  const W = 124, H = 64, cols = Math.max(...nodes.map((n) => n.col)) + 1, rows = Math.max(...nodes.map((n) => n.row)) + 1;
+  const pos = new Map(nodes.map((n) => [n.id, n]));
+  const cx = (n) => n.col * W + 56, cy = (n) => n.row * H + 26;
+  const lines = [];
+  for (const n of nodes) for (const r of n.req) {
+    const p = pos.get(r); if (!p) continue;
+    lines.push(`<line data-a="${r}" data-b="${n.id}" x1="${cx(p)}" y1="${cy(p)}" x2="${cx(n)}" y2="${cy(n)}"/>`);
+  }
+  const boxes = nodes.map((n) => {
+    const s = lookup(n.id); if (!s) return "";
+    const full = L(s.name), parts = full.split(/[:：]/);
+    const label = parts.length > 1 ? `<span class="k">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full);
+    const isSpell = n.id < 2000 && !opts.training;
+    return `<div class="node${isSpell ? " spell-node" : ""}${s.shared ? " shared" : ""}" data-id="${n.id}" data-jump="${isSpell ? "sp" : "sk"}-${n.id}"
+      style="left:${n.col * W}px;top:${n.row * H}px" title="${esc(full + "\n" + L(s.desc))}">${label}<span class="c">${s.cost ?? ""}</span></div>`;
+  }).join("");
+  return `<div class="tree-wrap"><div class="tree" style="width:${cols * W}px;height:${rows * H}px">
+    <svg width="${cols * W}" height="${rows * H}">${lines.join("")}</svg>${boxes}</div></div>`;
+}
+
+function pageChar(id) {
+  const i = D.characters.findIndex((c) => c.id === +id), c = D.characters[i];
+  if (!c) return "<p>見つかりません</p>";
+  const prev = D.characters[i - 1], next = D.characters[i + 1];
+  const { ups, groups } = groupSkills(c);
+  const all = new Map([...c.spells, ...c.skills].map((s) => [s.id, s]));
+  const own = c.spells.filter((s) => !s.shared), shared = c.spells.filter((s) => s.shared);
+  return h`<div class="chara-head"><div><div class="sub">No.${c.id} ${esc(L(c.className))}</div>
+    <h1>${esc(L(c.fullName))}</h1></div>
+    <div class="chara-nav">${prev ? `<a href="#/char/${prev.id}">← ${esc(L(prev.name))}</a>` : ""}
+    ${next ? `<a href="#/char/${next.id}">${esc(L(next.name))} →</a>` : ""}</div></div>
+  <div class="chara-top">${imgTag(charaImg(c.id), "chara-img")}<div>
+  <h3>メイン装備</h3><table class="list"><tbody>${D.equips.main.filter((m) => m.char === c.id).map((m) => `<tr><td class="nowrap">Rank${m.rank} ${esc(L(m.name))}</td><td class="small">${m.effects.map(effText).join(" / ")}</td></tr>`).join("")}</tbody></table>
+  </div></div>
+  ${L(c.commentary) ? `<details><summary>キャラクター解説</summary><div class="commentary">${esc(L(c.commentary))}</div></details>` : ""}
+  <h2>スペル (${own.length})</h2>
+  <div class="spells">${own.map((s) => spellCard(s, { upgrades: ups.get(s.id) })).join("")}</div>
+  ${shared.length ? `<h3>ツリー上の共通スペル</h3><div class="spells">${shared.map((s) => spellCard(s, { upgrades: ups.get(s.id) })).join("")}</div>` : ""}
+  <h2>固有スキルツリー</h2>
+  <div class="legend"><span>紫枠: スペル</span><span>点線枠: 他キャラと共通</span><span>右下: 取得コスト</span><span>線: 前提スキル</span><span>クリックで詳細へ移動</span></div>
+  ${c.tree.length ? treeView(c.tree, (x) => all.get(x)) : '<p class="muted">ツリーデータなし</p>'}
+  <h2>スキル一覧 (${c.skills.length})</h2>
+  <table class="list"><thead><tr><th>スキル</th><th class="nowrap">コスト</th><th>効果</th></tr></thead><tbody>
+  ${groups.map((g) => g.items.map((k) => h`<tr id="sk-${k.id}"><td class="nowrap">${esc(L(k.name))}${k.shared ? ' <span class="chip">共通</span>' : ""}</td>
+      <td>${k.cost}</td><td class="desc-cell">${decorate(L(k.desc))}</td></tr>`).join("")).join("")}
+  ${[...ups.entries()].map(([sid, list]) => h`<tr class="group"><td colspan="3">${esc(L(all.get(sid).name))} の強化</td></tr>
+     ${list.map((k) => h`<tr id="sk-${k.id}"><td class="nowrap">${esc(L(k.name))}</td><td>${k.cost}</td><td class="desc-cell">${decorate(L(k.desc))}</td></tr>`).join("")}`).join("")}
+  </tbody></table>`;
+}
+
+// ---- ボス
+function bossKeys(b) {
+  const keys = [];
+  for (const id of b.spellIds) {
+    const s = D.spellById.get(id); if (!s) continue;
+    const n = L(s.name);
+    const ks = new Set([n, n.replace(/^「|」$/g, "")]);
+    const m = /「(.{2,}?)」/.exec(n); if (m) { ks.add(m[0]); ks.add(m[1]); }
+    for (const k of ks) if (k.length >= 2) keys.push([k, id]);
+  }
+  return keys.sort((a, b) => b[0].length - a[0].length);
+}
+function linkSpells(text, keys) {
+  let html = decorate(text);
+  if (!keys.length) return html;
+  const map = new Map(keys.map(([k, id]) => [esc(k), id]));
+  const re = new RegExp([...map.keys()].map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+  // タグの中は置換しない
+  return html.split(/(<[^>]+>)/).map((part) => part.startsWith("<") ? part :
+    part.replace(re, (m) => `<span class="sk" data-sid="${map.get(m)}">${m}</span>`)).join("");
+}
+function patternView(text, keys) {
+  const blocks = text.split(/\n\s*\n/);
+  return `<div class="pattern">${blocks.map((blk) => `<div class="blk">${blk.split("\n").map((ln) => {
+    ln = ln.trim(); if (!ln) return "";
+    const m = ln.split(/\s*(?:……|---)\s*/);
+    if (ln.startsWith("※") || m.length < 2) return `<div class="ln note">${linkSpells(ln, keys)}</div>`;
+    return `<div class="ln"><span class="cond">${linkSpells(m[0], keys)}</span><span class="act">${linkSpells(m.slice(1).join(" … "), keys)}</span></div>`;
+  }).join("")}</div>`).join("")}</div>`;
+}
+function pageBosses() {
+  return h`<h1>ボス</h1>
+  <p class="sub">ゲーム内「詳細閲覧」で表示される主要行動パターン (EnemyDesc) と、能力値・ドロップ・使用スペル。</p>
+  <div class="toolbar"><input id="f" placeholder="名前で絞り込み"></div>
+  <div class="grid" id="list">${D.bosses.map((b) => h`<a class="card enemy-card" href="#/enemy/${b.id}" data-q="${esc(L(b.name))}">
+    ${imgTag(enemyImg(b.id), "thumb")}<div><div class="s">#${b.id}${b.lv ? ` / Lv${b.lv}` : ""}</div><div class="t">${esc(L(b.name))}</div>
+    <div class="s">${b.stats ? `HP ${b.stats.HP.toLocaleString()}` : ""}</div></div></a>`).join("")}</div>`;
+}
+
+// ---- 画像 (docs/img が無い環境では非表示)
+const charaImg = (id, s = "") => `img/chara/${String(id).padStart(3, "0")}${s}.webp`;
+const enemyImg = (id) => `img/enemy/${String(id).padStart(5, "0")}.webp`;
+const imgTag = (src, cls = "") => `<img class="${cls}" src="${src}" loading="lazy" alt="" onerror="this.remove()">`;
+
+// ---- 汎用ソート表
+const tables = {};
+function sortTable(id, cols, rows, opts = {}) {
+  const st = tables[id] || (tables[id] = { key: opts.sort ?? 0, dir: opts.dir ?? 1 });
+  st.cols = cols; st.rows = rows; st.opts = opts;
+  return `<div class="table-wrap"><table class="list sortable" id="${id}"><thead><tr>${cols.map((c, i) =>
+    `<th data-sort="${i}" class="${c.num ? "num" : ""}">${c.label}${st.key === i ? (st.dir > 0 ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+    <tbody>${tableBody(id)}</tbody></table></div><p class="muted small" id="${id}-count"></p>`;
+}
+function tableBody(id) {
+  const st = tables[id], c = st.cols[st.key];
+  const q = (st.filter || "").toLowerCase();
+  let rows = st.rows.filter((r) => (!q || (st.opts.text ? st.opts.text(r) : "").toLowerCase().includes(q)) && (!st.pred || st.pred(r)));
+  rows = rows.slice().sort((a, b) => {
+    const x = c.get(a), y = c.get(b);
+    if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ja")) * st.dir;
+  });
+  st.count = rows.length;
+  return rows.map((r) => `<tr${st.opts.rowAttr ? st.opts.rowAttr(r) : ""}>${st.cols.map((c) => `<td class="${c.num ? "num" : ""} ${c.cls || ""}">${c.fmt ? c.fmt(r) : esc(c.get(r) ?? "")}</td>`).join("")}</tr>`).join("");
+}
+function refreshTable(id) {
+  const el = document.getElementById(id); if (!el) return;
+  el.tBodies[0].innerHTML = tableBody(id);
+  const st = tables[id];
+  el.querySelectorAll("th").forEach((th, i) => (th.textContent = st.cols[i].label + (st.key === i ? (st.dir > 0 ? " ▲" : " ▼") : "")));
+  const cnt = document.getElementById(id + "-count"); if (cnt) cnt.textContent = `${st.count}件`;
+}
+const n0 = (v) => (v == null ? "" : Number(v).toLocaleString());
+const itemName = (id) => { const it = D.items[id]; return it ? L(it.name) : `#${id}`; };
+const itemLink = (id) => {
+  const it = D.items[id];
+  const href = it && it.kind === "サブ装備" ? `#/equip/${id}` : `#/drops?item=${id}`;
+  return `<a href="${href}">${esc(itemName(id))}</a>${it && it.kind !== "サブ装備" ? ` <span class="chip">${it.kind}</span>` : ""}`;
+};
+
+// ---- 敵一覧
+function pageEnemies() {
+  const S = ["HP", "攻撃", "魔力", "防御", "精神", "敏捷"];
+  const cols = [
+    { label: "ID", get: (e) => e.id, num: true },
+    { label: "名前", get: (e) => L(e.name), fmt: (e) => `<a href="#/enemy/${e.id}">${esc(L(e.name))}</a>${e.boss ? ' <span class="chip boss">BOSS</span>' : ""}` },
+    { label: "Lv", get: (e) => e.lv, num: true },
+    ...S.map((k) => ({ label: k, get: (e) => e.stats?.[k], num: true, fmt: (e) => n0(e.stats?.[k]) })),
+    { label: "EXP", get: (e) => e.exp, num: true, fmt: (e) => n0(e.exp) },
+    { label: "G", get: (e) => e.gold, num: true, fmt: (e) => n0(e.gold) },
+    { label: "弱点", get: (e) => weakList(e).join(""), fmt: (e) => elChips(weakList(e)) },
+    { label: "種族", get: (e) => (e.race || []).join("・"), cls: "small" },
+  ];
+  setTimeout(() => {
+    const st = tables.enemies;
+    const f = document.getElementById("ef"), k = document.getElementById("ek");
+    const upd = () => { st.filter = f.value; st.pred = k.value === "boss" ? (e) => e.boss : k.value === "mob" ? (e) => !e.boss : null; refreshTable("enemies"); };
+    f.oninput = upd; k.onchange = upd; upd();
+  });
+  return h`<h1>敵</h1><p class="sub">能力値・耐性・ドロップは実行ファイル内の各敵クラスから抽出（基本値。レア敵・難易度補正は含まない）。列見出しクリックでソート。</p>
+  <div class="toolbar"><input id="ef" placeholder="名前・種族で絞り込み"><select id="ek"><option value="">すべて</option><option value="mob">雑魚</option><option value="boss">ボス</option></select></div>
+  ${sortTable("enemies", cols, D.enemies, { text: (e) => L(e.name) + (e.race || []).join("") })}`;
+}
+const weakList = (e) => Object.entries(e.element || {}).filter(([, v]) => v < 100).map(([k]) => k);
+
+function resTable(obj, label) {
+  if (!obj) return "";
+  return `<table class="res"><tr><th>${label}</th>${Object.keys(obj).map((k) => `<th>${k}</th>`).join("")}</tr>
+    <tr><td></td>${Object.values(obj).map((v) => `<td class="${v < 100 && label === "属性" ? "weak" : v > 100 ? "resist" : ""}">${v}</td>`).join("")}</tr></table>`;
+}
+function pageEnemy(id) {
+  const list = D.enemies, i = list.findIndex((b) => b.id === +id), b = list[i];
+  if (!b) return "<p>見つかりません</p>";
+  const prev = list[i - 1], next = list[i + 1];
+  const keys = bossKeys(b);
+  const spells = b.spellIds.map((sid) => D.spellById.get(sid)).filter(Boolean);
+  return h`<div class="chara-head"><div><div class="sub">#${b.id}${b.boss ? " / BOSS" : ""}${b.race?.length ? " / " + b.race.join("・") : ""}</div><h1>${esc(L(b.name))}</h1></div>
+    <div class="chara-nav">${prev ? `<a href="#/enemy/${prev.id}">← ${esc(L(prev.name))}</a>` : ""}${next ? `<a href="#/enemy/${next.id}">${esc(L(next.name))} →</a>` : ""}</div></div>
+  <div class="enemy-top">${imgTag(enemyImg(b.id), "enemy-img")}<div class="enemy-info">
+  ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${k}</th>`).join("")}<th>EXP</th><th>G</th></tr>
+    <tr><td>${b.lv}</td>${Object.values(b.stats).map((v) => `<td>${n0(v)}</td>`).join("")}<td>${n0(b.exp)}</td><td>${n0(b.gold)}</td></tr></table>
+    ${b.rematch ? `<p class="muted small">再戦時の報酬: EXP ${n0(b.rematch.exp)} / ${n0(b.rematch.gold)}G</p>` : ""}
+    ${b.boss ? '<p class="muted small">ボスは難易度ハードで EXP・お金・ドロップ率が2倍、ルナティックで3倍。</p>' : ""}` : '<p class="muted">能力値は戦闘時に動的に決まる敵です。</p>'}
+  ${resTable(b.element, "属性")}${resTable(b.ailment, "異常")}${resTable(b.debuff, "低下")}
+  <p class="muted small">耐性値は 100 が標準、低いほど弱い（属性は100未満を弱点として表示）。</p>
+  ${b.drops?.length ? h`<h3>ドロップ</h3><table class="list"><tbody>${b.drops.map((d) => `<tr><td>${itemLink(d.item)}</td><td class="num">${(d.rate / 100).toFixed(d.rate % 100 ? 2 : 0)}%</td></tr>`).join("")}</tbody></table>` : ""}
+  </div></div>
+  ${L(b.desc) ? `<h2>主要行動パターン</h2>${patternView(L(b.desc), keys)}` : ""}
+  <h2>使用スペル (${spells.length}${b.autoAttack ? " + 通常攻撃" : ""})</h2>
+  <p class="muted small">行動決定処理 (AI) から呼ばれるスペルと、行動パターン文中の技名から抽出。${b.autoAttack ? "通常攻撃は攻撃と魔力の高い方で近接/弾幕が決まる。" : ""}</p>
+  <div class="spells">${spells.map((s) => spellCard(s)).join("")}</div>`;
+}
+const pageBoss = pageEnemy;
+
+// ---- 装備
+function effText(e) {
+  return e.unique ? '<span class="chip">固有効果</span>' : `${esc(L(e.name))}<span class="muted">Lv${e.lv}</span>`;
+}
+function pageEquips() {
+  const ST = ["HP", "MP", "TP", "攻撃", "防御", "魔力", "精神", "敏捷", "命中", "回避"];
+  const resSum = (q) => Object.entries(q.stats).filter(([k]) => k.endsWith("耐性")).map(([k, v]) => `${k.replace("耐性", "")}${v}`).join(" ");
+  const cols = [
+    { label: "名前", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
+    { label: "R", get: (q) => q.rank, num: true },
+    ...ST.map((k) => ({ label: k, get: (q) => q.stats[k], num: true })),
+    { label: "耐性", get: (q) => resSum(q), cls: "small" },
+    { label: "特殊効果", get: (q) => q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join(" "), fmt: (q) => q.effects.map(effText).join("<br>"), cls: "small" },
+    { label: "強化率", get: (q) => q.growth, num: true },
+    { label: "価格", get: (q) => q.price, num: true, fmt: (q) => n0(q.price) },
+    { label: "カテゴリ", get: (q) => q.cats.join("・"), cls: "small" },
+  ];
+  const cats = D.meta.categories, stats = D.meta.equipStats;
+  setTimeout(() => {
+    const st = tables.equips;
+    const f = document.getElementById("qf"), c = document.getElementById("qc"), s = document.getElementById("qs"), r = document.getElementById("qr");
+    const upd = () => {
+      st.filter = f.value;
+      st.pred = (q) => (!c.value || q.cats.includes(c.value)) && (!s.value || q.stats[s.value]) && (!r.value || String(q.rank) === r.value || q.rarity === r.value);
+      if (s.value) { const i = st.cols.findIndex((x) => x.label === s.value); if (i >= 0) { st.key = i; st.dir = -1; } }
+      refreshTable("equips");
+    };
+    f.oninput = c.onchange = s.onchange = r.onchange = upd; upd();
+  });
+  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・素材・ドロップ元）。</p>
+  <div class="toolbar"><input id="qf" placeholder="名前・効果で絞り込み">
+    <select id="qc"><option value="">カテゴリ: すべて</option>${cats.map((x) => `<option>${x}</option>`).join("")}</select>
+    <select id="qs"><option value="">能力: すべて</option>${stats.map((x) => `<option>${x}</option>`).join("")}</select>
+    <select id="qr"><option value="">ランク: すべて</option><option value="1">R1</option><option value="2">R2</option><option value="3">R3</option><option>ユニーク</option><option>レジェンダリー</option></select></div>
+  ${sortTable("equips", cols, D.equips.sub, { text: (q) => L(q.name) + q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join("") + q.cats.join("") })}
+  <h2>メイン装備（キャラ別）</h2>
+  ${sortTable("mains", [
+    { label: "キャラ", get: (m) => m.char, fmt: (m) => `<a href="#/char/${m.char}">${esc(L(D.characters.find((c) => c.id === m.char)?.name))}</a>` },
+    { label: "Rank", get: (m) => m.rank, num: true },
+    { label: "名前", get: (m) => L(m.name) },
+    { label: "効果", get: (m) => m.effects.map((e) => L(e.name)).join(" "), fmt: (m) => m.effects.map(effText).join("<br>"), cls: "small" },
+  ], D.equips.main, { sort: 0 })}`;
+}
+function dropSources(itemId) {
+  const out = [];
+  for (const e of D.enemies) for (const d of e.drops || []) if (d.item === itemId) out.push({ e, rate: d.rate });
+  return out.sort((a, b) => b.rate - a.rate);
+}
+function pageEquip(id) {
+  const q = D.equips.sub.find((x) => x.id === +id);
+  if (!q) return "<p>見つかりません</p>";
+  const src = dropSources(q.id);
+  return h`<div class="sub">サブ装備 #${q.id} / ランク${q.rank}${q.rarity ? " / " + q.rarity : ""} / ${q.cats.join("・")}</div><h1>${esc(L(q.name))}</h1>
+  <div class="spell"><dl class="kv">${Object.entries(q.stats).map(([k, v]) => `<dt>${k}</dt><dd>+${v}</dd>`).join("")}
+    <dt>特殊効果</dt><dd>${q.effects.map(effText).join("<br>") || "—"}</dd>
+    <dt>強化上昇率</dt><dd>${q.growth}%（推定）</dd><dt>価格</dt><dd>${n0(q.price)}</dd>
+    <dt>素材</dt><dd>${q.materials.map((m) => `${itemLink(m.item)} ×${m.n}`).join("<br>") || "—"}</dd></dl>
+    ${L(q.desc) ? `<div class="desc">${esc(L(q.desc))}</div>` : ""}</div>
+  <h2>ドロップする敵 (${src.length})</h2>
+  ${src.length ? `<table class="list"><tbody>${src.map(({ e, rate }) => `<tr><td><a href="#/enemy/${e.id}">${esc(L(e.name))}</a>${e.boss ? ' <span class="chip boss">BOSS</span>' : ""}</td><td class="num">${(rate / 100).toFixed(2)}%</td></tr>`).join("")}</tbody></table>` : '<p class="muted">敵からのドロップなし（ショップ・宝箱など）</p>'}`;
+}
+
+// ---- ドロップ表
+function pageDrops(_, params) {
+  const rows = [];
+  for (const e of D.enemies) for (const d of e.drops || []) rows.push({ e, item: d.item, rate: d.rate, kind: D.items[d.item]?.kind || "?" });
+  const kinds = [...new Set(rows.map((r) => r.kind))];
+  const cols = [
+    { label: "アイテム", get: (r) => itemName(r.item), fmt: (r) => itemLink(r.item) },
+    { label: "種別", get: (r) => r.kind },
+    { label: "敵", get: (r) => L(r.e.name), fmt: (r) => `<a href="#/enemy/${r.e.id}">${esc(L(r.e.name))}</a>${r.e.boss ? ' <span class="chip boss">BOSS</span>' : ""}` },
+    { label: "敵Lv", get: (r) => r.e.lv, num: true },
+    { label: "確率", get: (r) => r.rate, num: true, fmt: (r) => (r.rate / 100).toFixed(2) + "%" },
+  ];
+  const pre = params.get("item");
+  setTimeout(() => {
+    const st = tables.drops;
+    const f = document.getElementById("df"), k = document.getElementById("dk");
+    if (pre) f.value = itemName(+pre);
+    const upd = () => { st.filter = f.value; st.pred = k.value ? (r) => r.kind === k.value : null; refreshTable("drops"); };
+    f.oninput = k.onchange = upd; upd();
+  });
+  return h`<h1>ドロップテーブル</h1><p class="sub">各敵のドロップ枠（最大6）と確率。ボスは難易度ハードで2倍、ルナティックで3倍。アイテム入手率アップ系の効果は未反映。</p>
+  <div class="toolbar"><input id="df" placeholder="アイテム名・敵名で絞り込み"><select id="dk"><option value="">種別: すべて</option>${kinds.map((x) => `<option>${x}</option>`).join("")}</select></div>
+  ${sortTable("drops", cols, rows, { sort: 4, dir: -1, text: (r) => itemName(r.item) + L(r.e.name) })}`;
+}
+
+// ---- 習得スペル / 鍛練 / バフ
+function pageLearn() {
+  return h`<h1>習得スペル</h1><p class="sub">条件を満たすと誰でも習得できる特殊スペル (Learn.tsv)。</p>
+  <div class="spells">${D.learnables.map((s) => spellCard(s)).join("")}</div>`;
+}
+function pageTraining() {
+  const t = D.training, by = new Map(t.skills.map((s) => [s.id, s]));
+  const tree = t.tree.map((n) => n);
+  const chains = new Map();
+  for (const n of t.tree) {
+    const base = by.get(n.id); if (!base) continue;
+    const chain = [base];
+    for (let k = n.id + 1; by.has(k) && baseOf(by.get(k).name.ja) === baseOf(base.name.ja) && /[+＋]$/.test(by.get(k).name.ja); k++) chain.push(by.get(k));
+    chains.set(n.id, chain);
+  }
+  return h`<h1>鍛練スキルツリー</h1><p class="sub">全キャラ共通の鍛練ツリー (00_T.csv)。各ノードは「＋」段階を含みます。</p>
+  ${treeView(tree, (x) => by.get(x), { training: true })}
+  <h2>スキル一覧</h2>
+  <table class="list"><thead><tr><th>スキル</th><th>コスト</th><th>効果</th></tr></thead><tbody>
+  ${[...chains.values()].map((ch) => ch.map((k, j) => h`<tr id="sk-${k.id}"${j === 0 ? ' class="group-first"' : ""}><td class="nowrap">${esc(L(k.name))}</td>
+    <td>${k.cost}</td><td class="desc-cell">${decorate(L(k.desc))}</td></tr>`).join("")).join("")}
+  </tbody></table>`;
+}
+function pageBuffs() {
+  return h`<h1>バフ・状態異常</h1>
+  <div class="toolbar"><input id="f" placeholder="名前・説明で絞り込み"></div>
+  <table class="list" id="list"><thead><tr><th>名前</th><th>説明</th></tr></thead><tbody>
+  ${D.buffs.map((b) => h`<tr data-q="${esc(L(b.name) + L(b.desc))}"><td class="nowrap">${esc(L(b.name))}</td><td class="desc-cell">${esc(L(b.desc))}</td></tr>`).join("")}
+  </tbody></table>`;
+}
+function pageAbout() {
+  return h`<h1>凡例・注意事項</h1>
+  <div class="note-box">テキストデータ (Content/txt1/*.tsv, data1/SkillTree/*.csv) と、実行ファイル内の敵クラス定義から自動抽出した非公式データです。
+  スペルのバフ効果量など、プログラム中で計算される値は含まれていません。</div>
+  <h2>敵データ</h2>
+  <dl class="kv">
+    <dt>能力値</dt><dd>各敵クラスのコンストラクタが設定する基本値 (Lv, HP, 攻撃, 魔力, 防御, 精神, 敏捷, 命中, 回避, EXP, お金)。レア敵は HP+1/3・能力+20%・EXP/お金1.5倍の補正が別途かかる。</dd>
+    <dt>耐性</dt><dd>100 が標準。属性9種 / 状態異常7種 / 能力低下7種（低下耐性の並びは 攻撃・防御・魔力・精神・敏捷・命中・回避 と推定）。</dd>
+    <dt>ドロップ</dt><dd>(アイテム, 確率/10000) × 最大6枠。アイテムIDは 1〜499 サブ装備 / 500+N 素材 / 800+N 特殊アイテム / 1000+N 覚醒アイテム。ボス (ID 7000番台) は難易度ハードで EXP・お金・ドロップ率2倍、ルナティックで3倍。</dd>
+    <dt>使用スペル</dt><dd>各敵の行動決定関数が呼ぶスペルIDを列挙したもの（確率や条件は行動パターン文を参照）。</dd>
+  </dl>
+  <h2>装備</h2>
+  <dl class="kv">
+    <dt>能力値</dt><dd>SubEquip.tsv の28列。最後の2列「低下耐性」「MP回復」は推定。</dd>
+    <dt>特殊効果</dt><dd>コード 5XXYY = SpecialEffect.csv の XX 行目の効果 Lv YY。5万未満のコードは装備固有効果（詳細はゲーム内表示のみ）。</dd>
+    <dt>強化率</dt><dd>強化による基本効果上昇率と推定。</dd>
+    <dt>素材</dt><dd>コード = 素材番号×1000 + 個数。</dd>
+  </dl>
+  <h2>スペル数値の読み方</h2>
+  <dl class="kv">
+    <dt>威力(能力依存)</dt><dd>Spell.tsv「威力(16桁)」を3桁ずつ分解。並びは 攻撃 / 魔力 / 防御 / 精神 / 敏捷（後ろ3つは推定）。先頭が 22 のものは回復系として「回復依存」と表示。</dd>
+    <dt>敵側防御効果</dt><dd>「防御(7桁)」を 防御 / 精神 に分解したもの。</dd>
+    <dt>ダメ倍率</dt><dd>「ダメ倍率」列の値。スキルの「威力がNポイント上昇」はこの値または能力依存値への加算と思われます。</dd>
+    <dt>命中補正</dt><dd>10000 以上は必中。</dd>
+    <dt>範囲</dt><dd>百の位=陣営 (敵/味方/自分/敵味方)、十の位=形状 (単体/一列/周囲/全体)。一の位の修飾は 1=拡散・2=減衰 と推定（※印）。</dd>
+    <dt>属性</dt><dd>1炎 2氷 3風 4然 5魔 6霊 7冥 8物 9無。複数桁は複合属性。</dd>
+    <dt>制限</dt><dd>スペルCT・発動T倍数・発動T以上・ターンコストをゲーム内表記 (Battle.tsv) に合わせて表示。</dd>
+  </dl>
+  <h2>スキルツリー</h2>
+  <p>各セル「ID/前提」の前提は3桁 (行[1始まり] + 列2桁) の連結として解釈し、線で表示しています。前提が複数ある場合の AND/OR は未検証です。</p>
+  <h2>ボスのスペル対応</h2>
+  <p>行動パターン文中の技名と Spell.tsv の名前を照合して自動で紐付けています。誤対応の可能性があります。</p>`;
+}
+
+function pageSearch(q) {
+  q = decodeURIComponent(q || "").trim().toLowerCase();
+  if (!q) return "<p>検索語を入力してください</p>";
+  const hit = (o) => [o.ja, o.en].some((v) => (v || "").toLowerCase().includes(q));
+  const out = [];
+  for (const c of D.characters) {
+    for (const s of c.spells) if (!s.shared && (hit(s.name) || hit(s.desc))) out.push(["スペル", `#/char/${c.id}`, L(s.name), L(c.name), `sp-${s.id}`]);
+    for (const k of c.skills) if (!k.shared && (hit(k.name) || hit(k.desc))) out.push(["スキル", `#/char/${c.id}`, L(k.name), L(c.name), `sk-${k.id}`]);
+  }
+  for (const b of D.enemies) if (hit(b.name) || hit(b.desc)) out.push([b.boss ? "ボス" : "敵", `#/enemy/${b.id}`, L(b.name), b.lv ? "Lv" + b.lv : "", ""]);
+  for (const q of D.equips.sub) if (hit(q.name) || hit(q.desc)) out.push(["装備", `#/equip/${q.id}`, L(q.name), q.rarity || "", ""]);
+  for (const [id, it] of Object.entries(D.items)) if (it.kind !== "サブ装備" && hit(it.name)) out.push([it.kind, `#/drops?item=${id}`, L(it.name), "", ""]);
+  for (const s of D.learnables) if (hit(s.name) || hit(s.desc)) out.push(["習得スペル", "#/learn", L(s.name), "", `sp-${s.id}`]);
+  for (const b of D.buffs) if (hit(b.name)) out.push(["バフ", "#/buffs", L(b.name), L(b.desc).slice(0, 60), ""]);
+  return h`<h1>検索: ${esc(q)}</h1><p class="sub">${out.length}件</p>
+  <table class="list"><tbody>${out.slice(0, 500).map(([t, href, n, sub, anchor]) =>
+    `<tr><td class="nowrap"><span class="chip">${t}</span></td><td><a href="${href}${anchor ? "?" + anchor : ""}">${esc(n)}</a></td><td class="muted">${esc(sub)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+// ------------------------------------------------------------ router
+function route() {
+  const raw = location.hash.slice(1) || "/";
+  const [path, anchor] = raw.split("?");
+  const seg = path.split("/").filter(Boolean);
+  const pages = { "": pageHome, chars: pageChars, char: pageChar, bosses: pageBosses, boss: pageBoss, learn: pageLearn,
+    enemies: pageEnemies, enemy: pageEnemy, equips: pageEquips, equip: pageEquip, drops: pageDrops,
+    training: pageTraining, buffs: pageBuffs, about: pageAbout, search: pageSearch };
+  const fn = pages[seg[0] || ""] || pageHome;
+  const params = new URLSearchParams(anchor && anchor.includes("=") ? anchor : "");
+  app.innerHTML = fn(seg[1], params);
+  document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", !!seg[0] && (a.dataset.nav === seg[0] || a.dataset.nav === seg[0] + "s" || a.dataset.nav === seg[0] + "es")));
+  bindFilter();
+  if (anchor && !anchor.includes("=")) jump(anchor); else window.scrollTo(0, 0);
+}
+function jump(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("flash"); setTimeout(() => el.classList.remove("flash"), 1600);
+  if (el.tagName === "TR") { el.style.background = "#e0607e33"; setTimeout(() => (el.style.background = ""), 1600); }
+}
+function bindFilter() {
+  const f = document.getElementById("f"), list = document.getElementById("list");
+  if (!f || !list) return;
+  f.addEventListener("input", () => {
+    const q = f.value.trim().toLowerCase();
+    list.querySelectorAll("[data-q]").forEach((e) => (e.style.display = !q || e.dataset.q.toLowerCase().includes(q) ? "" : "none"));
+  });
+}
+
+// ------------------------------------------------------------ events
+app.addEventListener("click", (e) => {
+  const th = e.target.closest("th[data-sort]");
+  if (th) {
+    const id = th.closest("table").id, st = tables[id], k = +th.dataset.sort;
+    st.dir = st.key === k ? -st.dir : (st.cols[k].num ? -1 : 1); st.key = k; refreshTable(id); return;
+  }
+  const j = e.target.closest("[data-jump]");
+  if (j) { e.preventDefault(); jump(j.dataset.jump); return; }
+  const sk = e.target.closest(".sk");
+  if (sk) jump("sp-" + sk.dataset.sid);
+});
+app.addEventListener("mouseover", (e) => {
+  const sk = e.target.closest(".sk");
+  if (sk) {
+    pop.innerHTML = spellCard(D.spellById.get(+sk.dataset.sid));
+    pop.hidden = false;
+    const r = sk.getBoundingClientRect();
+    pop.style.left = Math.min(r.left, innerWidth - 440) + "px";
+    pop.style.top = (r.bottom + 6 + 300 > innerHeight ? Math.max(8, r.top - pop.offsetHeight - 6) : r.bottom + 6) + "px";
+  }
+  const node = e.target.closest(".node");
+  if (node) highlight(node.dataset.id, true);
+});
+app.addEventListener("mouseout", (e) => {
+  if (e.target.closest(".sk")) pop.hidden = true;
+  const node = e.target.closest(".node");
+  if (node) highlight(node.dataset.id, false);
+});
+function highlight(id, on) {
+  document.querySelectorAll(`line[data-a="${id}"],line[data-b="${id}"]`).forEach((l) => {
+    l.classList.toggle("hl", on);
+    const other = l.dataset.a === id ? l.dataset.b : l.dataset.a;
+    document.querySelector(`.node[data-id="${other}"]`)?.classList.toggle("hl", on);
+  });
+}
+document.getElementById("search-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  location.hash = "#/search/" + encodeURIComponent(document.getElementById("search").value);
+});
+document.getElementById("lang").addEventListener("click", () => {
+  lang = lang === "ja" ? "en" : "ja";
+  localStorage.setItem("lang", lang);
+  route();
+});
+window.addEventListener("hashchange", route);
+
+// ------------------------------------------------------------ boot
+Promise.all(FILES.map((f) => fetch(`data/${f}.json`).then((r) => r.json()))).then((res) => {
+  FILES.forEach((f, i) => (D[f] = res[i]));
+  D.bosses = D.enemies.filter((e) => e.boss);
+  D.spellById = new Map(D.commonActions.map((s) => [s.id, s]));
+  for (const s of D.enemySpells) D.spellById.set(s.id, s);
+  for (const c of D.characters) for (const s of c.spells) D.spellById.set(s.id, s);
+  for (const s of D.learnables) D.spellById.set(s.id, s);
+  for (const b of D.buffs) { buffIndex.set(b.name.ja, b); buffIndex.set(b.name.en, b); }
+  route();
+}).catch((err) => {
+  app.innerHTML = `<p>データの読み込みに失敗しました。ローカルで開く場合は HTTP サーバー経由で開いてください (例: <code>python -m http.server -d docs</code>)。</p><pre>${esc(err)}</pre>`;
+});
