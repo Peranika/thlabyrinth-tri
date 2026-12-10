@@ -55,10 +55,12 @@ a.card:hover { border-color: var(--accent2); text-decoration: none; }
 .toolbar input, .toolbar select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 .chip { display: inline-block; padding: 0 7px; border-radius: 999px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
 .chip.cat-物攻 { color: #ffb08a; } .chip.cat-魔攻 { color: #c9a8ff; } .chip.cat-補助 { color: #8fd0ff; } .chip.cat-回復 { color: var(--good); }
-.el { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #111; margin-right: 3px; line-height: 20px; vertical-align: middle; }
-.el .ico { width: 18px; height: 18px; filter: drop-shadow(0 0 1px #0008); }
-.el-炎 { background: var(--e-炎); } .el-氷 { background: var(--e-氷); } .el-風 { background: var(--e-風); } .el-然 { background: var(--e-然); }
-.el-魔 { background: var(--e-魔); } .el-霊 { background: var(--e-霊); } .el-冥 { background: var(--e-冥); } .el-物 { background: var(--e-物); } .el-無 { background: var(--e-無); }
+.el { --ec: var(--muted); display: inline-flex; align-items: center; gap: 2px; padding: 0 7px 0 2px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  color: var(--ec); background: color-mix(in srgb, var(--ec) 10%, transparent); border: 1px solid color-mix(in srgb, var(--ec) 28%, transparent);
+  margin-right: 3px; line-height: 18px; vertical-align: middle; }
+.el .ico { width: 18px; height: 18px; margin: 0; vertical-align: 0; }
+.el-炎 { --ec: var(--e-炎); } .el-氷 { --ec: var(--e-氷); } .el-風 { --ec: var(--e-風); } .el-然 { --ec: var(--e-然); }
+.el-魔 { --ec: var(--e-魔); } .el-霊 { --ec: var(--e-霊); } .el-冥 { --ec: var(--e-冥); } .el-物 { --ec: var(--e-物); } .el-無 { --ec: #cfd2e0; }
 
 .chara-head { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
 .chara-nav { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }

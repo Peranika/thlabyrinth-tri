@@ -329,7 +329,7 @@ function pageEnemies() {
     ...S.map((k) => ({ label: k, get: (e) => e.stats?.[k], num: true, fmt: (e) => n0(e.stats?.[k]) })),
     { label: "EXP", get: (e) => e.exp, num: true, fmt: (e) => n0(e.exp) },
     { label: "G", get: (e) => e.gold, num: true, fmt: (e) => n0(e.gold) },
-    { label: "弱点", get: (e) => weakList(e).join(""), fmt: (e) => elChips(weakList(e)) },
+    { label: "弱点", get: (e) => weakList(e).join(""), fmt: (e) => elChips(weakList(e)), cls: "nowrap" },
     { label: "種族", get: (e) => (e.race || []).join("・"), cls: "small" },
   ];
   setTimeout(() => {
