@@ -134,10 +134,32 @@ function fxText(e) {
     default: return `${n} <b>${v}</b>${e.rate && e.rate < 10000 ? `<span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : ""}`;
   }
 }
+function fxChange(ch, s, gi) {
+  const inBase = (s.effects || []).some((e) => e.buff === ch.buff) || (s.condEffects || []).slice(0, gi).some((g) => g.changes.some((c) => c.buff === ch.buff));
+  const F = ["効果量", "補助値", "付与率"];
+  if (ch.set.every((v) => v === 0)) return `${esc(L(ch.name))} <span class="muted">を付与しない</span>`;
+  if (!inBase && ch.set.every((v) => v == null) && !ch.half.some(Boolean))  // 新たに付与される効果
+    return `${buffLink({ buff: ch.buff, name: ch.name, value: ch.add[0], sub: ch.add[1], rate: ch.add[2] })} <span class="muted">を追加</span>`;
+  const parts = [];
+  for (let f = 0; f < 3; f++) {
+    const unit = f === 2 ? "%" : "";
+    if (ch.half[f]) parts.push(`${F[f]} <b>½</b>`);
+    if (ch.set[f] != null) parts.push(`${F[f]} <b>=${ch.set[f]}${unit}</b>`);
+    if (ch.add[f]) parts.push(`${F[f]} <b>${ch.add[f] > 0 ? "+" : ""}${ch.add[f]}${unit}</b>`);
+  }
+  return `${esc(L(ch.name))} ${parts.join(" / ")}`;
+}
+function condLabel(c) {
+  if (c.type === "skill") return `<span class="cl cl-skill">スキル ${/^[「『]/.test(L(c.name)) ? "" : "「"}${esc(L(c.name))}${/^[「『]/.test(L(c.name)) ? "" : "」"} 習得時${c.own ? "" : '<span class="muted">（他キャラのスキル）</span>'}</span>`;
+  if (c.type === "enemy") return '<span class="cl cl-enemy">敵が使用した場合</span>';
+  if (c.type === "player") return '<span class="cl">味方が使用した場合</span>';
+  return '<span class="cl">特定条件時</span>';
+}
 function fxList(s) {
-  const base = (s.effects || []).filter((e) => !e.cond), cond = (s.effects || []).filter((e) => e.cond);
-  if (!base.length && !cond.length) return "";
-  return `<ul class="fx">${base.map((e) => `<li>${buffLink(e)}</li>`).join("")}${cond.map((e) => `<li class="cond">${buffLink(e)}<span class="chip">条件付き</span></li>`).join("")}</ul>`;
+  const base = s.effects || [], conds = s.condEffects || [];
+  if (!base.length && !conds.length) return "";
+  return `<ul class="fx">${base.map((e) => `<li>${buffLink(e)}</li>`).join("")}</ul>${conds.map((g, gi) =>
+    `<div class="fx-cond">${g.cond.map(condLabel).join(" かつ ")}<ul class="fx">${g.changes.map((ch) => `<li>${fxChange(ch, s, gi)}</li>`).join("")}</ul></div>`).join("")}`;
 }
 const buffLink = (e) => (buffDesc(L(e.name)) ? `<span class="buff-fx" data-tip="b:${esc(L(e.name))}">${fxText(e)}</span>` : fxText(e));
 
@@ -155,7 +177,7 @@ function spellFacts(s, compact = false) {
     rows.push(["範囲", r]);
     if (s.element?.length) rows.push(["属性", elChips(s.element)]);
   }
-  if (s.effects?.length) rows.push(["基本効果", fxList(s)]);
+  if (s.effects?.length || s.condEffects?.length) rows.push(["基本効果", fxList(s)]);
   if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", esc(powerText(s.power))]);
   if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${k} ${v}%`).join(" + ")]);
   if (s.rate) rows.push([s.power?.kind === "heal" ? "回復倍率" : "ダメ倍率", `${s.rate}%`]);
@@ -335,9 +357,10 @@ function pageBosses() {
   return h`<h1>ボス</h1>
   <p class="sub">ゲーム内「詳細閲覧」で表示される主要行動パターン (EnemyDesc) と、能力値・ドロップ・使用スペル。</p>
   <div class="toolbar"><input id="f" placeholder="名前で絞り込み"></div>
-  <div class="grid" id="list">${D.bosses.map((b) => h`<a class="card enemy-card" href="#/enemy/${b.id}" data-q="${esc(L(b.name))}">
-    ${imgTag(enemyImg(b.id), "thumb")}<div><div class="s">#${b.id}${b.lv ? ` / Lv${b.lv}` : ""}</div><div class="t">${esc(L(b.name))}</div>
-    <div class="s">${b.stats ? `HP ${b.stats.HP.toLocaleString()}` : ""}</div></div></a>`).join("")}</div>`;
+  <div class="grid boss-grid" id="list">${D.bosses.map((b) => h`<a class="card boss-card" href="#/enemy/${b.id}" data-q="${esc(L(b.name))}">
+    <div class="boss-img">${imgTag(enemyImg(b.id))}</div>
+    <div class="s">#${b.id}${b.lv ? ` / Lv${b.lv}` : ""}${b.stats ? ` / HP ${b.stats.HP.toLocaleString()}` : ""}</div>
+    <div class="t">${esc(L(b.name))}</div>${weakList(b).length ? `<div class="boss-weak">${elChips(weakList(b))}</div>` : ""}</a>`).join("")}</div>`;
 }
 
 // ---- 画像 (docs/img が無い環境では非表示)
@@ -582,7 +605,7 @@ function pageAbout() {
     <dt>威力(能力依存)</dt><dd>Spell.tsv「威力(16桁)」を3桁ずつ分解。並びは 攻撃 / 魔力 / 防御 / 精神 / 敏捷（後ろ3つは推定）。先頭が 22 のものは回復系として「回復依存」と表示。</dd>
     <dt>敵側防御効果</dt><dd>「防御(7桁)」を 防御 / 精神 に分解したもの。</dd>
     <dt>ダメ倍率</dt><dd>「ダメ倍率」列の値。スキルの「威力がNポイント上昇」はこの値または能力依存値への加算と思われます。</dd>
-    <dt>基本効果</dt><dd>実行ファイル内の各スペルクラスが持つ「付与バフ表」(バフID × 効果量・補助値・付与率) を、ゲーム内スペル詳細と同じ書式で表示したもの。状態異常は「効果量 / 付与率」、能力上昇は効果量%、能力低下は「効果量% / 付与率」。「条件付き」はスキル所持などで追加される分。スペル処理内で動的に計算される効果 (結界・回復量など) は含まれない。</dd>
+    <dt>基本効果</dt><dd>実行ファイル内の各スペルクラスが持つ「付与バフ表」(バフID × 効果量・補助値・付与率) を、ゲーム内スペル詳細と同じ書式で表示したもの。状態異常は「効果量 / 付与率」、能力上昇は効果量%、能力低下は「効果量% / 付与率」。条件付きの変化は、スペルクラス内の分岐 (スキル習得判定・敵/味方の判定) ごとに表示。スキル条件はそのキャラのスキルツリーで習得できるもので、通常プレイで発動する。「敵が使用した場合」はボスが同じスペルを使うときの効果。スペル処理内で動的に計算される効果 (結界・回復量など) は含まれない。</dd>
     <dt>命中補正</dt><dd>10000 以上は必中。</dd>
     <dt>範囲</dt><dd>百の位=陣営 (敵/味方/自分/敵味方)、十の位=形状 (単体/一列/周囲/全体)。一の位の修飾は 1=拡散・2=減衰 と推定（※印）。</dd>
     <dt>属性</dt><dd>1炎 2氷 3風 4然 5魔 6霊 7冥 8物 9無。複数桁は複合属性。</dd>

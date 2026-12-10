@@ -27,46 +27,102 @@ def spell_ctor(x: Exe, at: int) -> int | None:
     return None
 
 
+HAS_SKILL = 0x1411d3790  # (キャラ, スキルID) → 所持数
+
+
 def ctor_effects(x: Exe, ctor: int) -> list[dict]:
-    out, idx, fld, val, cond = [], None, None, None, False
+    """付与バフ表への書き込みを、その時点で有効な分岐条件つきで列挙する。
+
+    条件 (ジャンプ先までの区間に適用):
+      cmp [戦闘+0x5e0d8], 0x64 / jge  → 味方が使用 (行動者番号 < 100)
+      cmp [戦闘+0x5e0d8], 0x65 / jl   → 敵が使用 (行動者番号 >= 101)
+      mov edx, N; call HasSkill; cmp eax, 1 / jl → スキル N 所持
+    その他の分岐は "other"。"""
+    out, idx, fld, val = [], None, None, None
+    stack: list[tuple[int, str | None]] = []
+    prev: list = []
     for ins in x.func(ctor):
+        stack = [c for c in stack if ins.address < c[0]]
         m, s = ins.mnemonic, ins.op_str
         if m.startswith("j") and m != "jmp":
-            cond = True
-        if m == "imul":
-            r = re.fullmatch(r"r(ax|dx), r\1, (0x[0-9a-f]+|\d+)", s)
-            if r:
-                idx = int(r.group(2), 0)
-            r = re.fullmatch(r"rcx, rcx, (\d)", s)
-            if r:
-                fld = int(r.group(1))
+            tgt = int(s, 16) if s.startswith("0x") else None
+            label = "other"
+            p1 = prev[-1].op_str if prev else ""
+            if "0x5e0d8]" in p1:
+                k = int(p1.split(", ")[-1], 0)
+                label = "player" if (k == 0x64 and m == "jge") else "enemy" if (k >= 0x64 and m == "jl") else "other"
+            elif p1 in ("eax, 1", "rax, 1") and len(prev) >= 2 and prev[-2].mnemonic == "call" \
+                    and x.thunk(int(prev[-2].op_str, 16)) == HAS_SKILL and m == "jl":
+                sk = next((int(q.op_str.split(", ")[1], 0) for q in reversed(prev[-6:])
+                           if q.mnemonic == "mov" and q.op_str.startswith("edx, ") and q.op_str.split(", ")[1].startswith(("0x", "1", "2", "3", "4", "5", "6", "7", "8", "9"))), None)
+                label = f"skill:{sk}" if sk else "other"
+            elif "+ 0x38], 0" in p1:
+                label = None  # キャラ存在チェック (条件として扱わない)
+            if tgt and tgt > ins.address:
+                stack.append((tgt, label))
+        if m == "imul" and prev:
+            # mov e?x, 0xc; imul r?x, r?x, バフID  /  mov e?x, 4; imul r?x, r?x, 項目
+            r = re.fullmatch(r"(r\w+), \1, (0x[0-9a-f]+|\d+)", s)
+            pm = re.fullmatch(r"e?(\w+), (0xc|4)", prev[-1].op_str) if prev[-1].mnemonic == "mov" else None
+            if r and pm:
+                if pm.group(2) == "0xc":
+                    idx = int(r.group(2), 0)
+                else:
+                    fld = int(r.group(2), 0)
         if m in ("add", "sub", "mov") and re.fullmatch(r"eax, (0x[0-9a-f]+|\d+)", s):
             v = int(s.split(", ")[1], 0)
-            val = (m, -v if m == "sub" else v)
+            val = ("add" if m != "mov" else "mov", -v if m == "sub" else v)
         elif m == "inc" and s == "eax":
             val = ("add", 1)
         elif m == "dec" and s == "eax":
             val = ("add", -1)
-        if m == "mov" and s == "dword ptr [rdx + rcx], eax" and val and idx is not None and fld is not None:
-            out.append({"buff": idx, "field": fld, "op": val[0], "value": val[1], "cond": cond})
+        elif m == "sar" and s == "eax, 1":
+            val = ("half", 0)
+        elif m == "mov" and re.fullmatch(r"dword ptr \[r(ax|cx|dx) \+ r(ax|cx|dx)\], (0x[0-9a-f]+|\d+)", s):
+            # 即値の直接代入 (mov dword ptr [rax + rcx], 0x64)
+            out.append({"buff": idx, "field": fld, "op": "mov", "value": int(s.split(", ")[1], 0),
+                        "cond": sorted({c[1] for c in stack if c[1]})})
+        if m == "mov" and s in ("dword ptr [rdx + rcx], eax", "dword ptr [rcx + rdx], eax") and val and idx is not None and fld is not None:
+            out.append({"buff": idx, "field": fld, "op": val[0], "value": val[1],
+                        "cond": sorted({c[1] for c in stack if c[1]})})
             val = None
+        prev.append(ins)
     return out
 
 
 def merge(raw: list[dict]) -> list[dict]:
-    """(バフ, 条件の有無) ごとに値を合算して [効果量, 補助値, 付与率] にまとめる。
-    条件付き (cond) はスキル所持などで追加される分で、基本効果とは別枠にする。"""
-    eff: dict[tuple, dict] = {}
+    """条件なし分は (バフ) ごとに [効果量, 補助値, 付与率] へ合算。
+    条件付き分は条件の組ごとに、項目単位の変更 (加算/代入/半減) として残す。"""
+    base: dict[int, dict] = {}
+    conds: dict[tuple, dict] = {}
     for r in raw:
-        e = eff.setdefault((r["buff"], r["cond"]), {"buff": r["buff"], "v": [0, 0, 0], "cond": r["cond"]})
-        if r["op"] == "mov":
-            e["v"][r["field"]] = r["value"]
-        else:
-            e["v"][r["field"]] += r["value"]
-    return [e for e in eff.values() if any(e["v"])]
+        if r["buff"] is None or r["field"] is None:
+            continue
+        if not r["cond"]:
+            e = base.setdefault(r["buff"], {"buff": r["buff"], "v": [0, 0, 0]})
+            if r["op"] == "mov":
+                e["v"][r["field"]] = r["value"]
+            elif r["op"] == "add":
+                e["v"][r["field"]] += r["value"]
+            elif r["op"] == "half":
+                e["v"][r["field"]] //= 2
+            continue
+        key = tuple(c for c in r["cond"] if not (c == "player" and any(k.startswith("skill:") for k in r["cond"])))
+        g = conds.setdefault(key, {"cond": list(key), "changes": {}})
+        ch = g["changes"].setdefault(r["buff"], {"buff": r["buff"], "add": [0, 0, 0], "set": [None, None, None], "half": [False] * 3})
+        f = r["field"]
+        if r["op"] == "add":
+            ch["add"][f] += r["value"]
+        elif r["op"] == "mov":
+            ch["set"][f], ch["add"][f] = r["value"], 0
+        elif r["op"] == "half":
+            ch["half"][f] = True
+    eff = [e for e in base.values() if any(e["v"])]
+    groups = [{"cond": g["cond"], "changes": list(g["changes"].values())} for g in conds.values()]
+    return eff, groups
 
 
-def extract(exe_path: str) -> dict[int, list[dict]]:
+def extract(exe_path: str) -> dict[int, dict]:
     x = Exe(exe_path)
     res = {}
     for m in FACTORY_CMP.finditer(x.text):
@@ -76,7 +132,7 @@ def extract(exe_path: str) -> dict[int, list[dict]]:
         ctor = spell_ctor(x, at)
         if ctor is None:
             continue
-        eff = merge(ctor_effects(x, ctor))
-        if eff:
-            res[sid] = eff
+        eff, groups = merge(ctor_effects(x, ctor))
+        if eff or groups:
+            res[sid] = {"effects": eff, "conds": groups}
     return res

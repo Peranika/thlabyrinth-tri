@@ -463,14 +463,30 @@ def build(g: Game) -> dict:
 
     # --- スペルの基本効果 (exe のスペルクラスが持つ付与バフ表)
     fx = load_exe_spell_effects(g.root)
-    def attach(s):
-        for e in fx.get(s["id"], []):
-            s.setdefault("effects", []).append({
-                "buff": e["buff"], "name": {"ja": clean(buff.get(e["buff"], 0)), "en": clean(buff_en.get(e["buff"], 0))},
-                "value": e["v"][0], "sub": e["v"][1], "rate": e["v"][2], **({"cond": True} if e["cond"] else {})})
+    skill_tbl, skill_en = g.tbl("Skill.tsv"), g.tbl("Skill.tsv", "EN")
+    bname = lambda i: {"ja": clean(buff.get(i, 0)), "en": clean(buff_en.get(i, 0))}
+    def cond_rec(c, owner):
+        if c.startswith("skill:"):
+            k = int(c[6:])
+            return {"type": "skill", "id": k, "name": {"ja": clean(skill_tbl.get(k, 0)), "en": clean(skill_en.get(k, 0))},
+                    **({"own": True} if k in owner else {})}
+        return {"type": c}
+    def attach(s, owner=frozenset()):
+        r = fx.get(s["id"])
+        if not r:
+            return
+        if r["effects"]:
+            s["effects"] = [{"buff": e["buff"], "name": bname(e["buff"]), "value": e["v"][0], "sub": e["v"][1], "rate": e["v"][2]}
+                            for e in r["effects"]]
+        if r["conds"]:
+            s["condEffects"] = [{"cond": [cond_rec(c, owner) for c in g_["cond"]],
+                                 "changes": [{**ch, "name": bname(ch["buff"])} for ch in g_["changes"]]} for g_ in r["conds"]]
     for c in out["characters"]:
+        owner = frozenset(k["id"] for k in c["skills"])
         for s in c["spells"]:
-            attach(s)
+            attach(s, owner)
+    for s in out["learnables"] + out["commonActions"] + out["enemySpells"]:
+        attach(s)
     for s in out["learnables"] + out["commonActions"] + out["enemySpells"]:
         attach(s)
 

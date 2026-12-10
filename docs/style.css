@@ -201,7 +201,18 @@ td.res-cell { width: 1%; }
 ul.fx { list-style: none; margin: 0; padding: 0; }
 ul.fx li { margin: 1px 0; }
 ul.fx li::before { content: "◆"; color: var(--accent); font-size: 9px; margin-right: 6px; vertical-align: 2px; }
-ul.fx li.cond { color: var(--muted); }
-ul.fx li.cond .chip { margin-left: 6px; font-size: 10px; }
+.fx-cond { margin-top: 6px; padding: 4px 8px; border-left: 2px solid #3d4360; background: #ffffff06; border-radius: 0 6px 6px 0; }
+.fx-cond ul.fx li::before { color: var(--muted); }
+.cl { font-size: 11px; color: var(--muted); }
+.cl-skill { color: var(--accent2); } .cl-enemy { color: var(--accent); }
 ul.fx b { color: #fff; font-weight: 700; }
 .buff-fx { cursor: help; border-bottom: 1px dotted #f0c06088; }
+
+/* ボス一覧 */
+.boss-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.boss-card { display: flex !important; flex-direction: column; padding: 10px 12px 12px; }
+.boss-img { height: 240px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 8px; border-radius: 8px;
+  background: radial-gradient(ellipse at 50% 70%, #2a2e44 0%, transparent 70%); }
+.boss-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 12px #000a); transition: transform .15s; }
+.boss-card:hover .boss-img img { transform: scale(1.04); }
+.boss-weak { margin-top: 4px; }
