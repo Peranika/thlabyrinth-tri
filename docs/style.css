@@ -196,3 +196,12 @@ td.res-cell { width: 1%; }
 .rc b { font-weight: 500; }
 .rc.all { grid-column: span 2; color: var(--muted); font-size: 11px; gap: 4px; }
 .rc.all b { color: var(--text); font-size: 12px; }
+
+/* スペル基本効果 */
+ul.fx { list-style: none; margin: 0; padding: 0; }
+ul.fx li { margin: 1px 0; }
+ul.fx li::before { content: "◆"; color: var(--accent); font-size: 9px; margin-right: 6px; vertical-align: 2px; }
+ul.fx li.cond { color: var(--muted); }
+ul.fx li.cond .chip { margin-left: 6px; font-size: 10px; }
+ul.fx b { color: #fff; font-weight: 700; }
+.buff-fx { cursor: help; border-bottom: 1px dotted #f0c06088; }

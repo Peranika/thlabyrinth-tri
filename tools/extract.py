@@ -94,6 +94,16 @@ EQUIP_STATS = (["HP", "MP", "TP", "攻撃", "防御", "魔力", "精神", "敏�
                + [f"{a}耐性" for a in AILMENTS] + ["低下耐性", "MP回復"])  # 最後の2つは推定
 
 
+def load_exe_spell_effects(root: str) -> dict:
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import exe_spells
+    except ImportError as e:
+        print("exe 解析をスキップ:", e)
+        return {}
+    return exe_spells.extract(os.path.join(root, "THLabyrinth3.exe"))
+
+
 def load_exe_enemies(root: str) -> dict:
     """exe から敵データを抽出 (pefile/capstone が無ければ空)。"""
     try:
@@ -450,6 +460,19 @@ def build(g: Game) -> dict:
             buffs.append({"id": i, "name": {"ja": n, "en": clean(buff_en.get(i, 0))},
                           "desc": {"ja": d, "en": clean(buff_en.get(i, 1))}})
     out["buffs"] = buffs
+
+    # --- スペルの基本効果 (exe のスペルクラスが持つ付与バフ表)
+    fx = load_exe_spell_effects(g.root)
+    def attach(s):
+        for e in fx.get(s["id"], []):
+            s.setdefault("effects", []).append({
+                "buff": e["buff"], "name": {"ja": clean(buff.get(e["buff"], 0)), "en": clean(buff_en.get(e["buff"], 0))},
+                "value": e["v"][0], "sub": e["v"][1], "rate": e["v"][2], **({"cond": True} if e["cond"] else {})})
+    for c in out["characters"]:
+        for s in c["spells"]:
+            attach(s)
+    for s in out["learnables"] + out["commonActions"] + out["enemySpells"]:
+        attach(s)
 
     out["meta"] = {
         "elements": {ELEMENTS[i]: ELEMENTS_EN.get(i, "") for i in ELEMENTS},

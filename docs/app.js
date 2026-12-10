@@ -85,6 +85,62 @@ function showTip(el) {
 }
 function hideTip() { pop.classList.remove("show"); pop.hidden = true; }
 
+// ------------------------------------------------------------ スペル基本効果
+// exe のスペル詳細表示処理 (バフIDごとに書式を切り替え) を再現。e = {buff, name, value, sub, rate, cond}
+const FX = (() => {
+  const r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const g = {
+    val: [0x13, 0x50, 0x51, 0x5b, 0x5c, 0x12c, 0x12f, 0x134, 0x135, 0x143, 0x146, 0x147, 0x148, 0x14a, 0x14b, 0x14d, 0x14e, 0x151, 0x158, 0x15b,
+      0x15e, 0x160, 0x161, 0x162, 0x165, 0x166, 0x169, 0x16c, 0x16d, 0x16e, 0x16f, 0x172, 0x174, 0x175, 0x176, 0x177, 0x178, 0x179, 0x184, 0x185,
+      0x186, 0x187, 0x188, 0x18c, 0x18d, 0x18e, 0x191, 0x192, 0x193, 0x198, 0x1a2, 0x1a3, 0x1a4, 0x1a7, 0x1a8, 0x1a9, 0x1aa, 0x1ab, 0x1ac, 0x1bd,
+      0x1c4, 0x1c7, 0x1ca, 0x1cb, 0x1cf, 0x384, 0x3e3],
+    valTurn: [0x12d, 0x131, 0x132, 0x133, 0x140, 0x144, 0x145, 0x149, 0x14c, 0x14f, 0x15a, 0x15f, 0x163, 0x164, 0x167, 0x168, 0x16b, 0x170, 0x171,
+      0x173, 0x17b, 0x17d, 0x17e, 0x17f, 0x190, 0x195, 0x19a, 0x19b, 0x19c, 0x19d, 0x1b3, 0x1c3, 0x1c8, 0x1c9, 0x1cd, 0x1ce],
+    pct: [0x199],
+    valPerTurn: [0x55, 0x57],
+    pctPerTurn: [0x56, 0x58, 0x70, 0x71, 0x72, 0x10e, 0x10f, 0x141, 0x142, ...r(0x1ae, 0x1b1)],
+    pctPerTimes: [0x6f, 0x76, 0x80],
+    signPctTimes: [89, 90, 109, 110],
+    times: [0x5e, 0x61, 0x63, 0x68],
+    turns: [0x5d, 0x62, 0x12e],
+    nameOnly: r(0x136, 0x13f),
+    stat: [...r(40, 46), 49, ...r(50, 56), 59],
+    elem: r(60, 68),
+    ail: r(10, 16),
+  };
+  const m = new Map();
+  for (const [k, ids] of Object.entries(g)) for (const id of ids) m.set(id, k);
+  return m;
+})();
+function fxText(e) {
+  const en = lang === "en", n = esc(L(e.name)), v = e.value, s = e.sub;
+  const up = en ? " Up" : "上昇", down = en ? " Down" : "低下";
+  const T = (x) => (en ? ` ${x} turn${x === 1 ? "" : "s"}` : `${x}ターン`), N = (x) => (en ? ` ${x} time${x === 1 ? "" : "s"}` : `${x}回`);
+  const rate = (x) => (x >= 10000 ? (en ? "guaranteed" : "必中") : `${x}%`);
+  switch (FX.get(e.buff)) {
+    case "ail": return [13, 16].includes(e.buff) ? `${n} <b>${rate(e.rate)}</b>` : `${n} <b>${v}</b><span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>`;
+    case "stat": return v < 0 ? `${n}${down} <b>${-v}%</b><span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : `${n}${up} <b>${v}%</b>`;
+    case "elem": return v < 0 ? `${n}${down} <b>${-v}</b><span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : `${n}${up} <b>${v}</b>`;
+    case "signPctTimes": return `${n} <b>${v >= 0 ? "+" : ""}${v}%</b> / ${N(s)}`;
+    case "val": return `${n} <b>${v}</b>`;
+    case "valTurn": return `${n} <b>${T(v)}</b>`;
+    case "pct": return `${n} <b>${v}%</b>`;
+    case "valPerTurn": return `${n} <b>${v}</b> / ${T(s)}`;
+    case "pctPerTurn": return `${n} <b>${v}%</b> / ${T(s)}`;
+    case "pctPerTimes": return `${n} <b>${v}%</b> / ${N(s)}`;
+    case "times": return `${n} / ${N(s)}`;
+    case "turns": return `${n} / ${T(s)}`;
+    case "nameOnly": return n;
+    default: return `${n} <b>${v}</b>${e.rate && e.rate < 10000 ? `<span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : ""}`;
+  }
+}
+function fxList(s) {
+  const base = (s.effects || []).filter((e) => !e.cond), cond = (s.effects || []).filter((e) => e.cond);
+  if (!base.length && !cond.length) return "";
+  return `<ul class="fx">${base.map((e) => `<li>${buffLink(e)}</li>`).join("")}${cond.map((e) => `<li class="cond">${buffLink(e)}<span class="chip">条件付き</span></li>`).join("")}</ul>`;
+}
+const buffLink = (e) => (buffDesc(L(e.name)) ? `<span class="buff-fx" data-tip="b:${esc(L(e.name))}">${fxText(e)}</span>` : fxText(e));
+
 // ------------------------------------------------------------ spell card
 function powerText(p) {
   if (!p) return "";
@@ -99,6 +155,7 @@ function spellFacts(s, compact = false) {
     rows.push(["範囲", r]);
     if (s.element?.length) rows.push(["属性", elChips(s.element)]);
   }
+  if (s.effects?.length) rows.push(["基本効果", fxList(s)]);
   if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", esc(powerText(s.power))]);
   if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${k} ${v}%`).join(" + ")]);
   if (s.rate) rows.push([s.power?.kind === "heal" ? "回復倍率" : "ダメ倍率", `${s.rate}%`]);
@@ -520,6 +577,7 @@ function pageAbout() {
     <dt>威力(能力依存)</dt><dd>Spell.tsv「威力(16桁)」を3桁ずつ分解。並びは 攻撃 / 魔力 / 防御 / 精神 / 敏捷（後ろ3つは推定）。先頭が 22 のものは回復系として「回復依存」と表示。</dd>
     <dt>敵側防御効果</dt><dd>「防御(7桁)」を 防御 / 精神 に分解したもの。</dd>
     <dt>ダメ倍率</dt><dd>「ダメ倍率」列の値。スキルの「威力がNポイント上昇」はこの値または能力依存値への加算と思われます。</dd>
+    <dt>基本効果</dt><dd>実行ファイル内の各スペルクラスが持つ「付与バフ表」(バフID × 効果量・補助値・付与率) を、ゲーム内スペル詳細と同じ書式で表示したもの。状態異常は「効果量 / 付与率」、能力上昇は効果量%、能力低下は「効果量% / 付与率」。「条件付き」はスキル所持などで追加される分。スペル処理内で動的に計算される効果 (結界・回復量など) は含まれない。</dd>
     <dt>命中補正</dt><dd>10000 以上は必中。</dd>
     <dt>範囲</dt><dd>百の位=陣営 (敵/味方/自分/敵味方)、十の位=形状 (単体/一列/周囲/全体)。一の位の修飾は 1=拡散・2=減衰 と推定（※印）。</dd>
     <dt>属性</dt><dd>1炎 2氷 3風 4然 5魔 6霊 7冥 8物 9無。複数桁は複合属性。</dd>
