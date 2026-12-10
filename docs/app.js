@@ -244,7 +244,7 @@ function bossKeys(b) {
   const keys = [];
   for (const id of b.spellIds) {
     const s = D.spellById.get(id); if (!s) continue;
-    const n = L(s.name);
+    const n = L(s.name).replace(/「+/g, "「");  // 原文の「「 重複 (例: 2043) を吸収
     const ks = new Set([n, n.replace(/^「|」$/g, "")]);
     const m = /「(.{2,}?)」/.exec(n); if (m) { ks.add(m[0]); ks.add(m[1]); }
     for (const k of ks) if (k.length >= 2) keys.push([k, id]);
