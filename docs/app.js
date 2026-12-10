@@ -22,14 +22,14 @@ const ico = (k, cls = "ico") => (ICON[k] ? `<img class="${cls}" src="img/icon/${
 function elChips(els) { return (els || []).map((e) => `<span class="el el-${e}">${ico(e)}${e}</span>`).join(""); }
 const ELEMS = ["炎", "氷", "風", "然", "魔", "霊", "冥", "物", "無"], AILS = ["猛毒", "麻痺", "鈍重", "衝撃", "恐怖", "沈黙", "即死", "低下"];
 // 装備の耐性をアイコン付きで圧縮表示 (全属性・全異常が同値ならまとめる)
-function resChips(stats) {
-  const r = Object.fromEntries(Object.entries(stats).filter(([k]) => k.endsWith("耐性")).map(([k, v]) => [k.replace("耐性", ""), v]));
+function resChips(stats, keys) {
+  const r = Object.fromEntries(Object.entries(stats).filter(([k]) => k.endsWith("耐性") && keys.includes(k.replace("耐性", ""))).map(([k, v]) => [k.replace("耐性", ""), v]));
   const out = [];
   const group = (keys, label) => {
     const v = r[keys[0]];
     if (v && keys.every((k) => r[k] === v)) { out.push(`<span class="rc all" title="${label}">${label}<b>${v}</b></span>`); keys.forEach((k) => delete r[k]); }
   };
-  group(ELEMS, "全属性"); group(AILS.slice(0, 7), "全異常");
+  if (keys === ELEMS) group(ELEMS, "全属性"); else group(AILS.slice(0, 7), "全異常");
   for (const [k, v] of Object.entries(r)) out.push(`<span class="rc" title="${k}耐性">${ico(k)}<b>${v}</b></span>`);
   return out.length ? `<div class="rcs">${out.join("")}</div>` : "";
 }
@@ -278,7 +278,7 @@ function pageChar(id) {
     <h1>${esc(L(c.fullName))}</h1></div>
     ${pageNav(prev, next, "char")}</div>
   <div class="chara-top">${imgTag(charaImg(c.id), "chara-img")}<div>
-  <h3>メイン装備</h3><table class="list"><tbody>${D.equips.main.filter((m) => m.char === c.id).map((m) => `<tr><td class="nowrap"><span class="chip">Rank${m.rank}</span> ${esc(L(m.name))}</td><td class="small"><span class="effs">${m.effects.map((e) => `<span class="eff">${effText(e)}</span>`).join("")}</span></td></tr>`).join("")}</tbody></table>
+  <h3>メイン装備</h3><table class="list"><tbody>${D.equips.main.filter((m) => m.char === c.id).map((m) => `<tr><td class="nowrap"><span class="chip">Rank${m.rank}</span> ${esc(L(m.name))}</td><td class="small"><span class="effs">${m.materials.map((x) => `<span class="eff">${matText(x)}</span>`).join("")}</span></td></tr>`).join("")}</tbody></table>
   </div></div>
   ${L(c.commentary) ? `<details><summary>キャラクター解説</summary><div class="commentary">${esc(L(c.commentary))}</div></details>` : ""}
   <h2>スペル (${own.length})</h2>
@@ -436,20 +436,22 @@ function pageEnemy(id) {
 const pageBoss = pageEnemy;
 
 // ---- 装備
-function effText(e) {
-  return e.unique ? '<span class="chip">固有効果</span>' : `${esc(L(e.name))}<span class="muted">Lv${e.lv}</span>`;
-}
+// 素材: {item, n}。item は 1〜499 サブ装備 / 500+N 素材
+const matText = (m) => `${itemLink(m.item)} <span class="muted">×${m.n}</span>`;
+const matList = (ms, sep = "<br>") => (ms || []).map(matText).join(sep);
+const usedIn = (id) => D.equips.sub.filter((q) => q.materials.some((m) => m.item === id));
 const bonusText = (q, sep) => (q.bonuses || []).map((b) => `<span class="chip lv">強化Lv${b.lv}</span> ${esc(L(b.name))} <span class="muted">+${b.value}</span>`).join(sep);
 function pageEquips() {
   const ST = ["HP", "MP", "TP", "攻撃", "防御", "魔力", "精神", "敏捷", "命中", "回避"];
-  const resSum = (q) => Object.entries(q.stats).filter(([k]) => k.endsWith("耐性")).map(([k, v]) => `${k.replace("耐性", "")}${v}`).join(" ");
+  const resSum = (q, keys) => Object.entries(q.stats).filter(([k]) => k.endsWith("耐性") && keys.includes(k.replace("耐性", ""))).map(([k, v]) => `${k.replace("耐性", "")}${v}`).join(" ");
   const cols = [
     { label: "名前", cls: "name-cell", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
     { label: "R", get: (q) => q.rank, num: true },
     ...ST.map((k) => ({ label: k, get: (q) => q.stats[k], num: true })),
-    { label: "耐性", get: (q) => resSum(q), fmt: (q) => resChips(q.stats), cls: "res-cell" },
-    { label: "特殊効果", get: (q) => q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join(" "), fmt: (q) => q.effects.map(effText).join("<br>"), cls: "small nowrap" },
-    { label: "強化ボーナス", get: (q) => (q.bonuses || []).map((b) => L(b.name)).join(" "), fmt: (q) => bonusText(q, "<br>"), cls: "small nowrap" },
+    { label: "属性耐性", get: (q) => resSum(q, ELEMS), fmt: (q) => resChips(q.stats, ELEMS), cls: "res-cell" },
+    { label: "異常・低下耐性", get: (q) => resSum(q, AILS), fmt: (q) => resChips(q.stats, AILS), cls: "res-cell" },
+    { label: "特殊効果", get: (q) => (q.bonuses || []).map((b) => L(b.name)).join(" "), fmt: (q) => bonusText(q, "<br>"), cls: "small nowrap" },
+    { label: "必要素材", get: (q) => q.materials.map((m) => itemName(m.item)).join(" "), fmt: (q) => matList(q.materials), cls: "small nowrap" },
     { label: "強化率", get: (q) => q.growth, num: true },
     { label: "価格", get: (q) => q.price, num: true, fmt: (q) => n0(q.price) },
     { label: "カテゴリ", get: (q) => q.cats.join("・"), cls: "small" },
@@ -466,18 +468,18 @@ function pageEquips() {
     };
     f.oninput = c.onchange = s.onchange = r.onchange = upd; upd();
   });
-  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・強化ボーナス・ドロップ元）。</p>
+  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・素材・ドロップ元）。</p>
   <div class="toolbar"><input id="qf" placeholder="名前・効果で絞り込み">
     <select id="qc"><option value="">カテゴリ: すべて</option>${cats.map((x) => `<option>${x}</option>`).join("")}</select>
     <select id="qs"><option value="">能力: すべて</option>${stats.map((x) => `<option>${x}</option>`).join("")}</select>
     <select id="qr"><option value="">ランク: すべて</option><option value="1">R1</option><option value="2">R2</option><option value="3">R3</option><option>ユニーク</option><option>レジェンダリー</option></select></div>
-  ${sortTable("equips", cols, D.equips.sub, { text: (q) => L(q.name) + q.effects.map((e) => (e.unique ? "固有" : L(e.name))).join("") + (q.bonuses || []).map((b) => L(b.name)).join("") + q.cats.join("") })}
+  ${sortTable("equips", cols, D.equips.sub, { text: (q) => L(q.name) + q.materials.map((m) => itemName(m.item)).join("") + (q.bonuses || []).map((b) => L(b.name)).join("") + q.cats.join("") })}
   <h2>メイン装備（キャラ別）</h2>
   ${sortTable("mains", [
     { label: "キャラ", get: (m) => m.char, fmt: (m) => `<a href="#/char/${m.char}">${esc(L(D.characters.find((c) => c.id === m.char)?.name))}</a>` },
     { label: "Rank", get: (m) => m.rank, num: true },
     { label: "名前", get: (m) => L(m.name) },
-    { label: "効果", get: (m) => m.effects.map((e) => L(e.name)).join(" "), fmt: (m) => m.effects.map(effText).join("<br>"), cls: "small" },
+    { label: "ランクアップ素材", get: (m) => m.materials.map((x) => itemName(x.item)).join(" "), fmt: (m) => matList(m.materials), cls: "small" },
   ], D.equips.main, { sort: 0 })}`;
 }
 function dropSources(itemId) {
@@ -491,10 +493,12 @@ function pageEquip(id) {
   const src = dropSources(q.id);
   return h`<div class="sub">サブ装備 #${q.id} / ランク${q.rank}${q.rarity ? " / " + q.rarity : ""} / ${q.cats.join("・")}</div><h1>${esc(L(q.name))}</h1>
   <div class="spell"><dl class="kv">${Object.entries(q.stats).map(([k, v]) => `<dt>${ico(k.replace("耐性", ""))}${k}</dt><dd>+${v}</dd>`).join("")}
-    <dt>特殊効果</dt><dd>${q.effects.map(effText).join("<br>") || "—"}</dd>
+    <dt>特殊効果</dt><dd>${bonusText(q, "<br>") || "—"}</dd>
     <dt>強化上昇率</dt><dd>${q.growth}%（推定）</dd><dt>価格</dt><dd>${n0(q.price)}</dd>
-    <dt>強化ボーナス</dt><dd>${bonusText(q, "<br>") || "—"}</dd></dl>
+    <dt>必要素材</dt><dd>${matList(q.materials) || "—"}</dd>
+    ${q.enhance ? `<dt>強化素材</dt><dd>${itemLink(q.enhance)} <span class="muted">（強化Lv2 / 5 / 9 からの強化で ×1 / ×2 / ×3）</span></dd>` : ""}</dl>
     ${L(q.desc) ? `<div class="desc">${esc(L(q.desc))}</div>` : ""}</div>
+  ${(() => { const u = usedIn(q.id); return u.length ? `<h2>この装備を素材にする装備 (${u.length})</h2><p>${u.map((x) => `<a href="#/equip/${x.id}">${esc(L(x.name))}</a>`).join(" / ")}</p>` : ""; })()}
   <h2>ドロップする敵 (${src.length})</h2>
   ${src.length ? `<table class="list"><tbody>${src.map(({ e, rate }) => `<tr><td><a href="#/enemy/${e.id}">${esc(L(e.name))}</a>${e.boss ? ' <span class="chip boss">BOSS</span>' : ""}</td><td class="num">${(rate / 100).toFixed(2)}%</td></tr>`).join("")}</tbody></table>` : '<p class="muted">敵からのドロップなし（ショップ・宝箱など）</p>'}`;
 }
@@ -568,9 +572,10 @@ function pageAbout() {
   <h2>装備</h2>
   <dl class="kv">
     <dt>能力値</dt><dd>SubEquip.tsv の28列。最後の2列「低下耐性」「MP回復」は推定。</dd>
-    <dt>特殊効果</dt><dd>コード 5XXYY = SpecialEffect.csv の XX 行目の効果 Lv YY。5万未満のコードは装備固有効果（詳細はゲーム内表示のみ）。</dd>
+    <dt>必要素材</dt><dd>SubEquip.tsv の4列 (メイン装備は MainEquip.tsv の5列)。コード = アイテムID×100 + 個数（実行ファイルの表示処理「%s × %d」で確認）。アイテムID 1〜499 はサブ装備なので、他のサブ装備を素材にするものがある。</dd>
+    <dt>強化素材</dt><dd>月光石系のアイテムID。強化Lv 2 / 5 / 9 の時点からの強化で ×1 / ×2 / ×3 消費。</dd>
     <dt>強化率</dt><dd>強化による基本効果上昇率と推定。</dd>
-    <dt>強化ボーナス</dt><dd>SubEquip.tsv の3列。コード = SpecialEffect.csv の行番号×1000 + 効果量で、装備の強化Lvが 3 / 6 / 9 に達すると順に加算される（実行ファイルの処理で確認）。</dd>
+    <dt>特殊効果</dt><dd>SubEquip.tsv の3列。コード = SpecialEffect.csv の行番号×1000 + 効果量で、装備の強化Lvが 3 / 6 / 9 に達すると順に加算される（実行ファイルの処理で確認）。</dd>
   </dl>
   <h2>スペル数値の読み方</h2>
   <dl class="kv">

@@ -115,13 +115,9 @@ def load_exe_enemies(root: str) -> dict:
     return exe_enemies.extract(os.path.join(root, "THLabyrinth3.exe"))
 
 
-def effect_record(g: "Game", code: int) -> dict | None:
-    if not code:
-        return None
-    if code >= 50000:
-        idx, lv = (code - 50000) // 100, code % 100
-        return {"code": code, "name": g.both("SpecialEffect.csv", idx), "lv": lv}
-    return {"code": code, "unique": True}
+def material(code: int) -> dict:
+    """素材コード (アイテムID×100 + 個数) を分解する。"""
+    return {"item": code // 100, "n": code % 100}
 
 
 def build_items(g: "Game"):
@@ -142,7 +138,11 @@ def build_items(g: "Game"):
             "rarity": ["", "ユニーク", "レジェンダリー"][num(r[44])] if num(r[44]) < 3 else str(r[44]),
             "growth": num(r[45]),
             "price": num(r[46]),
-            "effects": [e for e in (effect_record(g, num(r[k])) for k in range(48, 52)) if e],
+            # 列48〜51: 作成素材 (アイテムID×100 + 個数)。exe の表示処理は「%s × %d」で描画する。
+            # アイテムIDは 1〜499 サブ装備 / 500+N 素材 なので、他のサブ装備を素材にするものもある。
+            "materials": [material(num(r[k])) for k in range(48, 52) if num(r[k])],
+            # 列55: 強化素材 (月光石系のアイテムID)。強化Lv 2 / 5 / 9 の強化時に ×1 / ×2 / ×3 必要。
+            "enhance": num(r[55]) if num(r[55]) > 500 else 0,
             # 列52〜54: 強化Lv3/6/9 で加算される特殊効果 (SpecialEffect 行番号×1000 + 効果量)。
             # exe 内で 強化Lv>=3,6,9 のとき (code/1000, code%1000) を効果加算関数に渡している。
             "bonuses": [{"lv": 3 * (k - 51), "id": num(r[k]) // 1000,
@@ -168,7 +168,7 @@ def build_items(g: "Game"):
             if not n or re.fullmatch(r"\d+", n):
                 continue
             mains.append({"char": c, "rank": k, "name": g.both("MainEquip.tsv", 10 * c + k),
-                          "effects": [e for e in (effect_record(g, num(me.get(10 * c + k, j))) for j in range(1, 6)) if e]})
+                          "materials": [material(num(me.get(10 * c + k, j))) for j in range(1, 6) if num(me.get(10 * c + k, j))]})
     return {str(k): v for k, v in sorted(items.items())}, {"sub": equips, "main": mains}
 
 
