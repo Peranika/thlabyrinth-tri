@@ -247,6 +247,8 @@ function bossKeys(b) {
     const n = L(s.name).replace(/「+/g, "「");  // 原文の「「 重複 (例: 2043) を吸収
     const ks = new Set([n, n.replace(/^「|」$/g, "")]);
     const m = /「(.{2,}?)」/.exec(n); if (m) { ks.add(m[0]); ks.add(m[1]); }
+    // 表記揺れ (例: スペル名「ダイアモンド」/ 行動文「ダイヤモンド」)
+    for (const k of [...ks]) { ks.add(k.replace(/ダイア/g, "ダイヤ")); ks.add(k.replace(/ダイヤ/g, "ダイア")); }
     for (const k of ks) if (k.length >= 2) keys.push([k, id]);
   }
   return keys.sort((a, b) => b[0].length - a[0].length);
@@ -264,7 +266,10 @@ function patternView(text, keys) {
   const blocks = text.split(/\n\s*\n/);
   return `<div class="pattern">${blocks.map((blk) => `<div class="blk">${blk.split("\n").map((ln) => {
     ln = ln.trim(); if (!ln) return "";
-    const m = ln.split(/\s*(?:……|---)\s*/);
+    if (ln.startsWith("■")) return `<div class="ln head">${linkSpells(ln.slice(1), keys)}</div>`;
+    // 区切りの揺れ: 「……」「…」「---」、数値範囲 + 全角空白/コロン (例: 0~24　「…」, 0～4：…)
+    let m = ln.split(/\s*(?:…+|-{3,})\s*/);
+    if (m.length < 2) { const r = /^(\d+\s*[~～]\s*\d*)\s*[：:\u3000]\s*(.+)$/.exec(ln); if (r) m = [r[1], r[2]]; }
     if (ln.startsWith("※") || m.length < 2) return `<div class="ln note">${linkSpells(ln, keys)}</div>`;
     return `<div class="ln"><span class="cond">${linkSpells(m[0], keys)}</span><span class="act">${linkSpells(m.slice(1).join(" … "), keys)}</span></div>`;
   }).join("")}</div>`).join("")}</div>`;

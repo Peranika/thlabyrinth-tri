@@ -121,6 +121,7 @@ table.list tr:target td { background: #e0607e22; }
 .pattern .blk:last-child { margin-bottom: 0; }
 .pattern .ln { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 0 14px; padding: 2px 0; }
 .pattern .ln.note { display: block; color: var(--warn); }
+.pattern .ln.head { display: block; font-weight: 700; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--accent); }
 .pattern .cond { color: var(--muted); }
 .pattern .act { font-weight: 500; }
 .sk { color: var(--accent2); cursor: pointer; border-bottom: 1px dotted var(--accent2); }
