@@ -201,10 +201,11 @@ td.res-cell { width: 1%; }
 ul.fx { list-style: none; margin: 0; padding: 0; }
 ul.fx li { margin: 1px 0; }
 ul.fx li::before { content: "◆"; color: var(--accent); font-size: 9px; margin-right: 6px; vertical-align: 2px; }
-.fx-cond { margin-top: 6px; padding: 4px 8px; border-left: 2px solid #3d4360; background: #ffffff06; border-radius: 0 6px 6px 0; }
-.fx-cond ul.fx li::before { color: var(--muted); }
-.cl { font-size: 11px; color: var(--muted); }
-.cl-skill { color: var(--accent2); } .cl-enemy { color: var(--accent); }
+ul.fx li.cond { color: #8fc7ff; cursor: help; }
+ul.fx li.cond::before { content: "◇"; color: #8fc7ff; }
+ul.fx li.cond b { color: #bfe0ff; }
+ul.fx li.cond:hover { text-decoration: underline dotted #8fc7ff88; }
+.tip.k-cond { --kc: #8fc7ff; }
 ul.fx b { color: #fff; font-weight: 700; }
 .buff-fx { cursor: help; border-bottom: 1px dotted #f0c06088; }
 

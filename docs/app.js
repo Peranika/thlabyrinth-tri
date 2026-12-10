@@ -134,32 +134,36 @@ function fxText(e) {
     default: return `${n} <b>${v}</b>${e.rate && e.rate < 10000 ? `<span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : ""}`;
   }
 }
-function fxChange(ch, s, gi) {
-  const inBase = (s.effects || []).some((e) => e.buff === ch.buff) || (s.condEffects || []).slice(0, gi).some((g) => g.changes.some((c) => c.buff === ch.buff));
-  const F = ["効果量", "補助値", "付与率"];
-  if (ch.set.every((v) => v === 0)) return `${esc(L(ch.name))} <span class="muted">を付与しない</span>`;
-  if (!inBase && ch.set.every((v) => v == null) && !ch.half.some(Boolean))  // 新たに付与される効果
-    return `${buffLink({ buff: ch.buff, name: ch.name, value: ch.add[0], sub: ch.add[1], rate: ch.add[2] })} <span class="muted">を追加</span>`;
-  const parts = [];
-  for (let f = 0; f < 3; f++) {
-    const unit = f === 2 ? "%" : "";
-    if (ch.half[f]) parts.push(`${F[f]} <b>½</b>`);
-    if (ch.set[f] != null) parts.push(`${F[f]} <b>=${ch.set[f]}${unit}</b>`);
-    if (ch.add[f]) parts.push(`${F[f]} <b>${ch.add[f] > 0 ? "+" : ""}${ch.add[f]}${unit}</b>`);
-  }
-  return `${esc(L(ch.name))} ${parts.join(" / ")}`;
+function condText(c) {
+  if (c.type === "skill") { const n = L(c.name), q = /^[「『]/.test(n); return `スキル ${q ? "" : "「"}${n}${q ? "" : "」"} 習得時${c.own ? "" : "（他キャラのスキル）"}`; }
+  if (c.type === "enemy") return "敵が使用した場合";
+  if (c.type === "player") return "味方が使用した場合";
+  return "特定条件時";
 }
-function condLabel(c) {
-  if (c.type === "skill") return `<span class="cl cl-skill">スキル ${/^[「『]/.test(L(c.name)) ? "" : "「"}${esc(L(c.name))}${/^[「『]/.test(L(c.name)) ? "" : "」"} 習得時${c.own ? "" : '<span class="muted">（他キャラのスキル）</span>'}</span>`;
-  if (c.type === "enemy") return '<span class="cl cl-enemy">敵が使用した場合</span>';
-  if (c.type === "player") return '<span class="cl">味方が使用した場合</span>';
-  return '<span class="cl">特定条件時</span>';
-}
+// 基本効果 + 条件付き効果。条件付きは「条件を満たした時の値」を通常と同じ書式・別色で出し、ホバーで条件を表示する。
+// プレイヤーのスペル (cat あり) では「敵が使用した場合」の分岐は表示しない。
 function fxList(s) {
-  const base = s.effects || [], conds = s.condEffects || [];
+  const isPlayer = !!s.cat;
+  const conds = (s.condEffects || []).filter((g) => !(isPlayer && g.cond.some((c) => c.type === "enemy")));
+  const base = s.effects || [];
   if (!base.length && !conds.length) return "";
-  return `<ul class="fx">${base.map((e) => `<li>${buffLink(e)}</li>`).join("")}</ul>${conds.map((g, gi) =>
-    `<div class="fx-cond">${g.cond.map(condLabel).join(" かつ ")}<ul class="fx">${g.changes.map((ch) => `<li>${fxChange(ch, s, gi)}</li>`).join("")}</ul></div>`).join("")}`;
+  const cur = new Map(base.map((e) => [e.buff, e]));
+  const lines = base.map((e) => `<li>${buffLink(e)}</li>`);
+  conds.forEach((g, gi) => {
+    for (const ch of g.changes) {
+      const prev = cur.get(ch.buff);
+      const v = prev ? [prev.value, prev.sub, prev.rate] : [0, 0, 0];
+      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.half[f]) y = Math.trunc(y / 2); return y + ch.add[f]; });
+      const e = { buff: ch.buff, name: ch.name, value: nv[0], sub: nv[1], rate: nv[2] };
+      cur.set(ch.buff, e);
+      const removed = nv.every((x) => x === 0);
+      const key = `c:${s.id}:${ch.buff}:${gi}`;
+      tipReg.set(key, tipCard({ kind: "条件付き", kc: "k-cond", title: esc(g.cond.map(condText).join(" かつ ")),
+        body: `${prev ? `<span class="muted">通常</span>　${fxText(prev)}` : '<span class="muted">通常</span>　なし'}\n<span class="muted">条件時</span>　${removed ? "付与しない" : fxText(e)}` }));
+      lines.push(`<li class="cond" data-tip="${key}">${removed ? `<s>${esc(L(ch.name))}</s>` : fxText(e)}</li>`);
+    }
+  });
+  return `<ul class="fx">${lines.join("")}</ul>`;
 }
 const buffLink = (e) => (buffDesc(L(e.name)) ? `<span class="buff-fx" data-tip="b:${esc(L(e.name))}">${fxText(e)}</span>` : fxText(e));
 
