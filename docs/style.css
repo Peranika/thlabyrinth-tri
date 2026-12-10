@@ -1,8 +1,8 @@
 :root {
-  --bg: #151515;
-  --panel: #202020;
-  --panel2: #292929;
-  --line: #393939;
+  --bg: #1e1e1e;
+  --panel: #2a2a2a;
+  --panel2: #333333;
+  --line: #444444;
   --text: #e6e6e6;
   --muted: #a0a0a0;
   --accent: #e0607e;
@@ -22,7 +22,7 @@ a:hover { text-decoration: underline; }
 
 .site-header {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 8px 20px; background: #111111ee; border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding: 8px 20px; background: #1a1a1aee; border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
 }
 .brand { font-weight: 700; font-size: 17px; color: var(--text); }
 .brand span { color: var(--accent); }
@@ -123,7 +123,7 @@ table.list tr:target td { background: #e0607e22; }
 .ptab td { padding: 4px 10px; vertical-align: top; }
 .ptab tr.sep > td { border-top: 1px solid var(--line); }
 .ptab tbody tr:first-child > td { border-top: 0; }
-.ptab tr.branch > td { border-top: 1px dashed #313131; }
+.ptab tr.branch > td { border-top: 1px dashed #3a3a3a; }
 .ptab th { white-space: nowrap; }
 .ptab td.turn { width: 1%; white-space: nowrap; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .ptab td.cond { width: 1%; white-space: nowrap; color: var(--muted); }
@@ -138,13 +138,13 @@ table.list tr:target td { background: #e0607e22; }
 .pop { position: fixed; z-index: 50; width: max-content; max-width: min(460px, calc(100vw - 16px)); pointer-events: none;
   opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
 .pop.show { opacity: 1; transform: none; }
-.tip { --kc: var(--accent2); background: linear-gradient(180deg, #262626 0%, #1b1b1b 100%); border: 1px solid #444444;
+.tip { --kc: var(--accent2); background: linear-gradient(180deg, #2e2e2e 0%, #242424 100%); border: 1px solid #505050;
   border-top: 3px solid var(--kc); border-radius: 12px; box-shadow: 0 14px 40px #000c, inset 0 1px 0 #ffffff0d; overflow: hidden; font-size: 13px; }
 .tip.k-spell { --kc: #a58bff; } .tip.k-buff { --kc: var(--warn); } .tip.k-skill { --kc: var(--accent2); }
 .tip-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 18%, transparent), transparent 70%); }
 .tip-kind { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px;
-  color: #131313; background: var(--kc); }
+  color: #1c1c1c; background: var(--kc); }
 .tip-title { font-weight: 700; font-size: 15px; line-height: 1.35; color: #fff; }
 .tip-pre { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
 .tip-id { margin-left: auto; padding-left: 10px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
