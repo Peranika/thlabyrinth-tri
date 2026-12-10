@@ -1,10 +1,10 @@
 :root {
-  --bg: #14151c;
-  --panel: #1d1f29;
-  --panel2: #252836;
-  --line: #343849;
-  --text: #e4e6ef;
-  --muted: #9a9fb5;
+  --bg: #151515;
+  --panel: #202020;
+  --panel2: #292929;
+  --line: #393939;
+  --text: #e6e6e6;
+  --muted: #a0a0a0;
   --accent: #e0607e;
   --accent2: #7fb4ff;
   --good: #7fd49a;
@@ -22,7 +22,7 @@ a:hover { text-decoration: underline; }
 
 .site-header {
   position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 8px 20px; background: #101118ee; border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding: 8px 20px; background: #111111ee; border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
 }
 .brand { font-weight: 700; font-size: 17px; color: var(--text); }
 .brand span { color: var(--accent); }
@@ -60,7 +60,7 @@ a.card:hover { border-color: var(--accent2); text-decoration: none; }
   margin-right: 3px; line-height: 18px; vertical-align: middle; }
 .el .ico { width: 18px; height: 18px; margin: 0; vertical-align: 0; }
 .el-炎 { --ec: var(--e-炎); } .el-氷 { --ec: var(--e-氷); } .el-風 { --ec: var(--e-風); } .el-然 { --ec: var(--e-然); }
-.el-魔 { --ec: var(--e-魔); } .el-霊 { --ec: var(--e-霊); } .el-冥 { --ec: var(--e-冥); } .el-物 { --ec: var(--e-物); } .el-無 { --ec: #cfd2e0; }
+.el-魔 { --ec: var(--e-魔); } .el-霊 { --ec: var(--e-霊); } .el-冥 { --ec: var(--e-冥); } .el-物 { --ec: var(--e-物); } .el-無 { --ec: #d3d3d3; }
 
 .chara-head { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
 .chara-nav { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
@@ -73,7 +73,7 @@ a.card:hover { border-color: var(--accent2); text-decoration: none; }
 .effs { display: inline-flex; flex-wrap: wrap; align-items: center; row-gap: 2px; }
 .eff { display: inline-flex; align-items: center; white-space: nowrap; }
 .eff + .eff::before { content: ""; width: 1px; height: 12px; background: var(--line); margin: 0 10px; }
-.commentary { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; white-space: pre-wrap; color: #cfd2e0; margin-top: 12px; }
+.commentary { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; white-space: pre-wrap; color: #d3d3d3; margin-top: 12px; }
 details > summary { cursor: pointer; color: var(--muted); }
 
 /* スペルカード */
@@ -104,7 +104,7 @@ table.list tr:target td { background: #e0607e22; }
 .tree-wrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 .tree { position: relative; }
 .tree svg { position: absolute; inset: 0; pointer-events: none; }
-.tree svg line { stroke: #4a5070; stroke-width: 2; }
+.tree svg line { stroke: #525252; stroke-width: 2; }
 .tree svg line.hl { stroke: var(--accent); stroke-width: 3; }
 .node { position: absolute; width: 112px; height: 52px; padding: 3px 5px; border-radius: 7px; background: var(--panel2);
   border: 1px solid var(--line); font-size: 11px; line-height: 1.25; overflow: hidden; cursor: pointer; color: var(--text); }
@@ -123,7 +123,7 @@ table.list tr:target td { background: #e0607e22; }
 .ptab td { padding: 4px 10px; vertical-align: top; }
 .ptab tr.sep > td { border-top: 1px solid var(--line); }
 .ptab tbody tr:first-child > td { border-top: 0; }
-.ptab tr.branch > td { border-top: 1px dashed #2c3042; }
+.ptab tr.branch > td { border-top: 1px dashed #313131; }
 .ptab th { white-space: nowrap; }
 .ptab td.turn { width: 1%; white-space: nowrap; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 .ptab td.cond { width: 1%; white-space: nowrap; color: var(--muted); }
@@ -138,13 +138,13 @@ table.list tr:target td { background: #e0607e22; }
 .pop { position: fixed; z-index: 50; width: max-content; max-width: min(460px, calc(100vw - 16px)); pointer-events: none;
   opacity: 0; transform: translateY(4px); transition: opacity .12s ease, transform .12s ease; }
 .pop.show { opacity: 1; transform: none; }
-.tip { --kc: var(--accent2); background: linear-gradient(180deg, #232638 0%, #181a24 100%); border: 1px solid #3b4160;
+.tip { --kc: var(--accent2); background: linear-gradient(180deg, #262626 0%, #1b1b1b 100%); border: 1px solid #444444;
   border-top: 3px solid var(--kc); border-radius: 12px; box-shadow: 0 14px 40px #000c, inset 0 1px 0 #ffffff0d; overflow: hidden; font-size: 13px; }
 .tip.k-spell { --kc: #a58bff; } .tip.k-buff { --kc: var(--warn); } .tip.k-skill { --kc: var(--accent2); }
 .tip-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px 8px;
   background: linear-gradient(90deg, color-mix(in srgb, var(--kc) 18%, transparent), transparent 70%); }
 .tip-kind { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 1px 8px; border-radius: 999px;
-  color: #12131a; background: var(--kc); }
+  color: #131313; background: var(--kc); }
 .tip-title { font-weight: 700; font-size: 15px; line-height: 1.35; color: #fff; }
 .tip-pre { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
 .tip-id { margin-left: auto; padding-left: 10px; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
@@ -153,7 +153,7 @@ table.list tr:target td { background: #e0607e22; }
 .tip-meta b { color: var(--text); font-weight: 700; }
 .tip-sec { padding: 8px 14px; border-top: 1px solid #ffffff10; background: #00000026; }
 .tip-sec .kv { font-size: 12px; gap: 2px 14px; margin: 0; }
-.tip-body { padding: 10px 14px 12px; border-top: 1px solid #ffffff10; white-space: pre-wrap; line-height: 1.75; color: #d9dcea; }
+.tip-body { padding: 10px 14px 12px; border-top: 1px solid #ffffff10; white-space: pre-wrap; line-height: 1.75; color: #dddddd; }
 .chip.lv { color: var(--good); border-color: #2f5a3c; font-size: 11px; }
 
 .note-box { background: #2a2416; border: 1px solid #5a4a20; color: #f0dca0; border-radius: 8px; padding: 10px 14px; font-size: 13px; }
