@@ -450,7 +450,7 @@ const itemName = (id) => { const it = D.items[id]; return it ? L(it.name) : `#${
 const itemLink = (id) => {
   const it = D.items[id];
   const href = it && it.kind === "サブ装備" ? `#/equip/${id}` : `#/drops?item=${id}`;
-  return `<a href="${href}">${esc(itemName(id))}</a>${it && it.kind !== "サブ装備" ? ` <span class="chip">${it.kind}</span>` : ""}`;
+  return `<a href="${href}">${esc(itemName(id))}</a>${it && it.kind !== "サブ装備" ? ` <span class="chip kind">${it.kind}</span>` : ""}`;
 };
 
 // ---- 敵一覧

@@ -220,3 +220,4 @@ ul.fx b { color: #fff; font-weight: 700; }
 .boss-img img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 12px #000a); transition: transform .15s; }
 .boss-card:hover .boss-img img { transform: scale(1.04); }
 .boss-weak { margin-top: 4px; }
+.chip.kind { font-size: 10px; padding: 0 5px; line-height: 1.5; vertical-align: 1px; margin-left: 2px; }
