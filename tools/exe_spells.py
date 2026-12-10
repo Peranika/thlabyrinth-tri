@@ -109,7 +109,7 @@ def ctor_effects(x: Exe, ctor: int) -> list[dict]:
             cond = sorted({c[1] for c in stack if c[1]})
             ops = [val[:2]]
             if val[0] == "lin":
-                ops = ([("mul", round(val[1], 4))] if val[1] != 1 else []) + ([("add", int(val[2]))] if val[2] or val[1] == 1 else [])
+                ops = ([("mul", round(val[1], 10))] if val[1] != 1 else []) + ([("add", int(val[2]))] if val[2] or val[1] == 1 else [])
             for op, v in ops:
                 out.append({"buff": idx, "field": fld, "op": op, "value": v, "cond": cond})
             val = None
@@ -134,7 +134,7 @@ def merge(raw: list[dict]) -> list[dict]:
             elif r["op"] == "half":
                 e["v"][r["field"]] //= 2
             elif r["op"] == "mul":
-                e["v"][r["field"]] = int(e["v"][r["field"]] * r["value"])
+                e["v"][r["field"]] = int(e["v"][r["field"]] * r["value"] + (1e-6 if e["v"][r["field"]] >= 0 else -1e-6))
             elif r["op"] == "var":
                 e.setdefault("var", [0, 0, 0])[r["field"]] = r["value"]
             continue
@@ -149,7 +149,7 @@ def merge(raw: list[dict]) -> list[dict]:
         elif r["op"] == "half":
             ch["mul"][f] *= 0.5
         elif r["op"] == "mul":
-            ch["mul"][f] = round(ch["mul"][f] * r["value"], 4)
+            ch["mul"][f] = round(ch["mul"][f] * r["value"], 10)
     eff = [e for e in base.values() if any(e["v"]) or e.get("var")]
     groups = [{"cond": g["cond"], "changes": list(g["changes"].values())} for g in conds.values()]
     return eff, groups

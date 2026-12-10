@@ -159,7 +159,7 @@ function fxList(s) {
     for (const ch of g.changes) {
       const prev = cur.get(ch.buff);
       const v = prev ? [prev.value, prev.sub, prev.rate] : [0, 0, 0];
-      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.mul && ch.mul[f] !== 1) y = Math.trunc(y * ch.mul[f]); return y + ch.add[f]; });
+      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.mul && ch.mul[f] !== 1) y = Math.trunc(y * ch.mul[f] + Math.sign(y) * 1e-6); return y + ch.add[f]; });
       const e = { buff: ch.buff, name: ch.name, value: nv[0], sub: nv[1], rate: nv[2], var: prev?.var };
       cur.set(ch.buff, e);
       const removed = nv.every((x) => x === 0);
