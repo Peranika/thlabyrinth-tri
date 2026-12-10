@@ -324,17 +324,23 @@ function pageChar(id) {
 
 // ---- ボス
 function bossKeys(b) {
-  const keys = [];
+  // 正式名由来のキー (rank 0) を、名前内の「」から抜き出したキー (rank 1) より優先する。
+  // 例: 2059「反撃・「ハヌマーンの舞」」の内側「ハヌマーンの舞」は 2064 を指させる。
+  const best = new Map();
+  const put = (k, id, rank) => { if (k.length < 2) return; const o = best.get(k); if (!o || rank < o[1]) best.set(k, [id, rank]); };
   for (const id of b.spellIds) {
     const s = D.spellById.get(id); if (!s) continue;
     const n = L(s.name).replace(/「+/g, "「");  // 原文の「「 重複 (例: 2043) を吸収
-    const ks = new Set([n, n.replace(/^「|」$/g, "")]);
-    const m = /「(.{2,}?)」/.exec(n); if (m) { ks.add(m[0]); ks.add(m[1]); }
+    const bare = n.replace(/[「」]/g, "");
+    const full = new Set([n, n.replace(/^「|」$/g, ""), bare, `「${bare}」`]);
+    const part = new Set();
+    for (const m of n.matchAll(/「(.{2,}?)」/g)) { part.add(m[0]); part.add(m[1]); }
     // 表記揺れ (例: スペル名「ダイアモンド」/ 行動文「ダイヤモンド」)
-    for (const k of [...ks]) { ks.add(k.replace(/ダイア/g, "ダイヤ")); ks.add(k.replace(/ダイヤ/g, "ダイア")); }
-    for (const k of ks) if (k.length >= 2) keys.push([k, id]);
+    const vary = (set) => { for (const k of [...set]) { set.add(k.replace(/ダイア/g, "ダイヤ")); set.add(k.replace(/ダイヤ/g, "ダイア")); } return set; };
+    for (const k of vary(full)) put(k, id, 0);
+    for (const k of vary(part)) put(k, id, 1);
   }
-  return keys.sort((a, b) => b[0].length - a[0].length);
+  return [...best].map(([k, [id]]) => [k, id]).sort((a, b) => b[0].length - a[0].length);
 }
 function linkSpells(text, keys) {
   let html = decorate(text);
