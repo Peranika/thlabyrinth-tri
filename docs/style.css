@@ -116,12 +116,16 @@ table.list tr:target td { background: #e0607e22; }
 .legend { display: flex; gap: 14px; font-size: 12px; color: var(--muted); margin: 6px 0; flex-wrap: wrap; }
 
 /* ボス */
-.pattern { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px; }
-.pattern .blk { margin: 0 0 12px; }
+/* 行動パターン: パターン全体で1つのグリッドにし、技名列の開始位置をそろえる */
+.pattern { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 18px;
+  display: grid; grid-template-columns: fit-content(26em) 1fr; column-gap: 16px; }
+.pattern .blk { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; margin: 0 0 12px; }
 .pattern .blk:last-child { margin-bottom: 0; }
-.pattern .ln { display: grid; grid-template-columns: minmax(120px, max-content) 1fr; gap: 0 14px; padding: 2px 0; }
-.pattern .ln.note { display: block; color: var(--warn); }
-.pattern .ln.head { display: block; font-weight: 700; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--accent); }
+.pattern .ln { display: contents; }
+.pattern .ln > span { padding: 2px 0; }
+.pattern .ln.note, .pattern .ln.head { display: block; grid-column: 1 / -1; padding: 2px 0; }
+.pattern .ln.note { color: var(--warn); }
+.pattern .ln.head { font-weight: 700; margin-top: 6px; padding-left: 8px; border-left: 3px solid var(--accent); }
 .pattern .cond { color: var(--muted); }
 .pattern .act { font-weight: 500; }
 .sk { color: var(--accent2); cursor: pointer; border-bottom: 1px dotted var(--accent2); }
