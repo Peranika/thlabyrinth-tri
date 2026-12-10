@@ -38,7 +38,7 @@ def ctor_effects(x: Exe, ctor: int) -> list[dict]:
       cmp [戦闘+0x5e0d8], 0x65 / jl   → 敵が使用 (行動者番号 >= 101)
       mov edx, N; call HasSkill; cmp eax, 1 / jl → スキル N 所持
     その他の分岐は "other"。"""
-    out, idx, fld, val = [], None, None, None
+    out, idx, fld, val, ecx = [], None, None, None, None
     stack: list[tuple[int, str | None]] = []
     prev: list = []
     for ins in x.func(ctor):
@@ -71,32 +71,47 @@ def ctor_effects(x: Exe, ctor: int) -> list[dict]:
                     idx = int(r.group(2), 0)
                 else:
                     fld = int(r.group(2), 0)
-        if m in ("add", "sub", "mov") and re.fullmatch(r"eax, (0x[0-9a-f]+|\d+)", s):
-            v = int(s.split(", ")[1], 0)
-            val = ("add" if m != "mov" else "mov", -v if m == "sub" else v)
-        elif m == "inc" and s == "eax":
-            val = ("add", 1)
-        elif m == "dec" and s == "eax":
-            val = ("add", -1)
-        elif m == "sar" and s == "eax, 1":
-            val = ("half", 0)
+        lin = val is not None and val[0] == "lin"  # ("lin", 係数, 定数, 読み出し元): eax = 係数*現在値 + 定数
+        if m == "mov" and re.fullmatch(r"ecx, (0x[0-9a-f]+|\d+)", s):
+            ecx = int(s.split(", ")[1], 0)
+        if m in ("add", "sub") and re.fullmatch(r"eax, (0x[0-9a-f]+|\d+)", s):
+            v = int(s.split(", ")[1], 0) * (-1 if m == "sub" else 1)
+            val = ("lin", val[1], val[2] + v, val[3]) if lin else ("add", v)
+        elif m == "mov" and re.fullmatch(r"eax, (0x[0-9a-f]+|\d+)", s):
+            val = ("mov", int(s.split(", ")[1], 0))
+        elif m in ("inc", "dec") and s == "eax":
+            d = 1 if m == "inc" else -1
+            val = ("lin", val[1], val[2] + d, val[3]) if lin else ("add", d)
+        elif m in ("add", "sub") and s == "eax, edx" and prev and (prev[-1].mnemonic == "cdq" or prev[-1].op_str.startswith("edx, ")):
+            pass  # 符号付き除算の丸め補正 (cdq; and edx, 2^n-1; add eax, edx; sar eax, n)
+        elif m == "sar" and re.fullmatch(r"eax, \d+", s):
+            k = 2 ** int(s.split(", ")[1])
+            val = ("lin", val[1] / k, val[2] / k, val[3]) if lin else ("half", 0) if k == 2 else val
+        elif m == "idiv" and s == "ecx" and lin and ecx:
+            val = ("lin", val[1] / ecx, val[2] / ecx, val[3])  # 例: v/3 + v = 33%上昇
+        elif m == "imul" and re.fullmatch(r"eax, eax, (0x[0-9a-f]+|\d+)", s) and lin:
+            k = int(s.split(", ")[2], 0); val = ("lin", val[1] * k, val[2] * k, val[3])
         elif m == "mov" and re.fullmatch(r"eax, dword ptr \[r\w\w \+ r\w\w\]", s):
-            val = ("load", (idx, fld))  # 現在値の読み出し
+            val = ("lin", 1, 0, (idx, fld))  # 現在値の読み出し
         elif m == "mov" and re.fullmatch(r"eax, dword ptr \[rbp \+ 0x\w+\]", s):
             val = ("var", 1)  # 引数をそのまま代入
         elif m == "neg" and s == "eax" and val and val[0] == "var":
             val = ("var", -val[1])
-        elif m in ("add", "sub") and re.fullmatch(r"eax, (e?(dx|cx)|r8d|r9d|dword ptr \[rbp \+ 0x\w+\])", s) and val and val[0] == "load":
+        elif m in ("add", "sub") and re.fullmatch(r"eax, (e?(dx|cx)|r8d|r9d|dword ptr \[rbp \+ 0x\w+\])", s) and lin:
             val = ("var", -1 if m == "sub" else 1)  # 実行時の引数で増減 (静的には不定)
-        elif m == "add" and re.fullmatch(r"eax, dword ptr \[r\w\w \+ r\w\w\]", s) and val and val[0] == "load" and val[1] == (idx, fld):
-            val = ("double", 0)  # 同じ項目を足し合わせる = 2倍
+        elif m == "add" and re.fullmatch(r"eax, dword ptr \[r\w\w \+ r\w\w\]", s) and lin and val[3] == (idx, fld):
+            val = ("lin", val[1] + 1, val[2], val[3])  # 同じ項目を足し込む
         elif m == "mov" and re.fullmatch(r"dword ptr \[r(ax|cx|dx) \+ r(ax|cx|dx)\], (0x[0-9a-f]+|\d+)", s):
             # 即値の直接代入 (mov dword ptr [rax + rcx], 0x64)
             out.append({"buff": idx, "field": fld, "op": "mov", "value": int(s.split(", ")[1], 0),
                         "cond": sorted({c[1] for c in stack if c[1]})})
-        if m == "mov" and s in ("dword ptr [rdx + rcx], eax", "dword ptr [rcx + rdx], eax") and val and val[0] != "load" and idx is not None and fld is not None:
-            out.append({"buff": idx, "field": fld, "op": val[0], "value": val[1],
-                        "cond": sorted({c[1] for c in stack if c[1]})})
+        if m == "mov" and s in ("dword ptr [rdx + rcx], eax", "dword ptr [rcx + rdx], eax") and val and idx is not None and fld is not None:
+            cond = sorted({c[1] for c in stack if c[1]})
+            ops = [val[:2]]
+            if val[0] == "lin":
+                ops = ([("mul", round(val[1], 4))] if val[1] != 1 else []) + ([("add", int(val[2]))] if val[2] or val[1] == 1 else [])
+            for op, v in ops:
+                out.append({"buff": idx, "field": fld, "op": op, "value": v, "cond": cond})
             val = None
         prev.append(ins)
     return out
@@ -118,8 +133,8 @@ def merge(raw: list[dict]) -> list[dict]:
                 e["v"][r["field"]] += r["value"]
             elif r["op"] == "half":
                 e["v"][r["field"]] //= 2
-            elif r["op"] == "double":
-                e["v"][r["field"]] *= 2
+            elif r["op"] == "mul":
+                e["v"][r["field"]] = int(e["v"][r["field"]] * r["value"])
             elif r["op"] == "var":
                 e.setdefault("var", [0, 0, 0])[r["field"]] = r["value"]
             continue
@@ -133,8 +148,8 @@ def merge(raw: list[dict]) -> list[dict]:
             ch["set"][f], ch["add"][f] = r["value"], 0
         elif r["op"] == "half":
             ch["mul"][f] *= 0.5
-        elif r["op"] == "double":
-            ch["mul"][f] *= 2
+        elif r["op"] == "mul":
+            ch["mul"][f] = round(ch["mul"][f] * r["value"], 4)
     eff = [e for e in base.values() if any(e["v"]) or e.get("var")]
     groups = [{"cond": g["cond"], "changes": list(g["changes"].values())} for g in conds.values()]
     return eff, groups
