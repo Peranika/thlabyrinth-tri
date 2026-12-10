@@ -204,6 +204,12 @@ function treeView(nodes, lookup, opts = {}) {
     <svg width="${cols * W}" height="${rows * H}">${lines.join("")}</svg>${boxes}</div></div>`;
 }
 
+// 前後ページへのナビ (区切り線付きのボタン群)
+function pageNav(prev, next, kind) {
+  const a = (x, dir) => x ? `<a class="pn-${dir}" href="#/${kind}/${x.id}"><span class="pn-lbl">${dir === "prev" ? "← 前" : "次 →"}</span>${esc(L(x.name))}</a>`
+    : `<span class="pn-${dir} pn-off"><span class="pn-lbl">${dir === "prev" ? "← 前" : "次 →"}</span>—</span>`;
+  return `<nav class="chara-nav">${a(prev, "prev")}${a(next, "next")}</nav>`;
+}
 function pageChar(id) {
   const i = D.characters.findIndex((c) => c.id === +id), c = D.characters[i];
   if (!c) return "<p>見つかりません</p>";
@@ -213,10 +219,9 @@ function pageChar(id) {
   const own = c.spells.filter((s) => !s.shared), shared = c.spells.filter((s) => s.shared);
   return h`<div class="chara-head"><div><div class="sub">No.${c.id} ${esc(L(c.className))}</div>
     <h1>${esc(L(c.fullName))}</h1></div>
-    <div class="chara-nav">${prev ? `<a href="#/char/${prev.id}">← ${esc(L(prev.name))}</a>` : ""}
-    ${next ? `<a href="#/char/${next.id}">${esc(L(next.name))} →</a>` : ""}</div></div>
+    ${pageNav(prev, next, "char")}</div>
   <div class="chara-top">${imgTag(charaImg(c.id), "chara-img")}<div>
-  <h3>メイン装備</h3><table class="list"><tbody>${D.equips.main.filter((m) => m.char === c.id).map((m) => `<tr><td class="nowrap">Rank${m.rank} ${esc(L(m.name))}</td><td class="small">${m.effects.map(effText).join(" / ")}</td></tr>`).join("")}</tbody></table>
+  <h3>メイン装備</h3><table class="list"><tbody>${D.equips.main.filter((m) => m.char === c.id).map((m) => `<tr><td class="nowrap"><span class="chip">Rank${m.rank}</span> ${esc(L(m.name))}</td><td class="small"><span class="effs">${m.effects.map((e) => `<span class="eff">${effText(e)}</span>`).join("")}</span></td></tr>`).join("")}</tbody></table>
   </div></div>
   ${L(c.commentary) ? `<details><summary>キャラクター解説</summary><div class="commentary">${esc(L(c.commentary))}</div></details>` : ""}
   <h2>スペル (${own.length})</h2>
@@ -351,7 +356,7 @@ function pageEnemy(id) {
   const keys = bossKeys(b);
   const spells = b.spellIds.map((sid) => D.spellById.get(sid)).filter(Boolean);
   return h`<div class="chara-head"><div><div class="sub">#${b.id}${b.boss ? " / BOSS" : ""}${b.race?.length ? " / " + b.race.join("・") : ""}</div><h1>${esc(L(b.name))}</h1></div>
-    <div class="chara-nav">${prev ? `<a href="#/enemy/${prev.id}">← ${esc(L(prev.name))}</a>` : ""}${next ? `<a href="#/enemy/${next.id}">${esc(L(next.name))} →</a>` : ""}</div></div>
+    ${pageNav(prev, next, "enemy")}</div>
   <div class="enemy-top">${imgTag(enemyImg(b.id), "enemy-img")}<div class="enemy-info">
   ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${k}</th>`).join("")}<th>EXP</th><th>G</th></tr>
     <tr><td>${b.lv}</td>${Object.values(b.stats).map((v) => `<td>${n0(v)}</td>`).join("")}<td>${n0(b.exp)}</td><td>${n0(b.gold)}</td></tr></table>

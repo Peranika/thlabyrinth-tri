@@ -61,7 +61,16 @@ a.card:hover { border-color: var(--accent2); text-decoration: none; }
 .el-魔 { background: var(--e-魔); } .el-霊 { background: var(--e-霊); } .el-冥 { background: var(--e-冥); } .el-物 { background: var(--e-物); } .el-無 { background: var(--e-無); }
 
 .chara-head { display: flex; gap: 20px; align-items: flex-end; flex-wrap: wrap; }
-.chara-nav { margin-left: auto; display: flex; gap: 8px; }
+.chara-nav { margin-left: auto; display: flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.chara-nav > * { display: flex; flex-direction: column; padding: 5px 14px; min-width: 9em; color: var(--text); line-height: 1.35; }
+.chara-nav > * + * { border-left: 1px solid var(--line); }
+.chara-nav .pn-next { text-align: right; }
+.chara-nav a:hover { background: var(--panel2); text-decoration: none; }
+.chara-nav .pn-lbl { font-size: 11px; color: var(--muted); }
+.chara-nav .pn-off { color: var(--muted); opacity: .5; }
+.effs { display: inline-flex; flex-wrap: wrap; align-items: center; row-gap: 2px; }
+.eff { display: inline-flex; align-items: center; white-space: nowrap; }
+.eff + .eff::before { content: ""; width: 1px; height: 12px; background: var(--line); margin: 0 10px; }
 .commentary { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; white-space: pre-wrap; color: #cfd2e0; margin-top: 12px; }
 details > summary { cursor: pointer; color: var(--muted); }
 
