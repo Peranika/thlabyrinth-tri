@@ -476,7 +476,8 @@ def build(g: Game) -> dict:
         if not r:
             return
         if r["effects"]:
-            s["effects"] = [{"buff": e["buff"], "name": bname(e["buff"]), "value": e["v"][0], "sub": e["v"][1], "rate": e["v"][2]}
+            s["effects"] = [{"buff": e["buff"], "name": bname(e["buff"]), "value": e["v"][0], "sub": e["v"][1], "rate": e["v"][2],
+                             **({"var": e["var"]} if e.get("var") else {})}
                             for e in r["effects"]]
         if r["conds"]:
             s["condEffects"] = [{"cond": [cond_rec(c, owner) for c in g_["cond"]],

@@ -65,6 +65,8 @@ def ctor_effects(x: Exe, ctor: int) -> list[dict]:
             r = re.fullmatch(r"(r\w+), \1, (0x[0-9a-f]+|\d+)", s)
             pm = re.fullmatch(r"e?(\w+), (0xc|4)", prev[-1].op_str) if prev[-1].mnemonic == "mov" else None
             if r and pm:
+                if r.group(1) == "rax":
+                    val = None  # mov eax, 0xc は添字計算用 (代入値ではない)
                 if pm.group(2) == "0xc":
                     idx = int(r.group(2), 0)
                 else:
@@ -78,11 +80,21 @@ def ctor_effects(x: Exe, ctor: int) -> list[dict]:
             val = ("add", -1)
         elif m == "sar" and s == "eax, 1":
             val = ("half", 0)
+        elif m == "mov" and re.fullmatch(r"eax, dword ptr \[r\w\w \+ r\w\w\]", s):
+            val = ("load", (idx, fld))  # 現在値の読み出し
+        elif m == "mov" and re.fullmatch(r"eax, dword ptr \[rbp \+ 0x\w+\]", s):
+            val = ("var", 1)  # 引数をそのまま代入
+        elif m == "neg" and s == "eax" and val and val[0] == "var":
+            val = ("var", -val[1])
+        elif m in ("add", "sub") and re.fullmatch(r"eax, (e?(dx|cx)|r8d|r9d|dword ptr \[rbp \+ 0x\w+\])", s) and val and val[0] == "load":
+            val = ("var", -1 if m == "sub" else 1)  # 実行時の引数で増減 (静的には不定)
+        elif m == "add" and re.fullmatch(r"eax, dword ptr \[r\w\w \+ r\w\w\]", s) and val and val[0] == "load" and val[1] == (idx, fld):
+            val = ("double", 0)  # 同じ項目を足し合わせる = 2倍
         elif m == "mov" and re.fullmatch(r"dword ptr \[r(ax|cx|dx) \+ r(ax|cx|dx)\], (0x[0-9a-f]+|\d+)", s):
             # 即値の直接代入 (mov dword ptr [rax + rcx], 0x64)
             out.append({"buff": idx, "field": fld, "op": "mov", "value": int(s.split(", ")[1], 0),
                         "cond": sorted({c[1] for c in stack if c[1]})})
-        if m == "mov" and s in ("dword ptr [rdx + rcx], eax", "dword ptr [rcx + rdx], eax") and val and idx is not None and fld is not None:
+        if m == "mov" and s in ("dword ptr [rdx + rcx], eax", "dword ptr [rcx + rdx], eax") and val and val[0] != "load" and idx is not None and fld is not None:
             out.append({"buff": idx, "field": fld, "op": val[0], "value": val[1],
                         "cond": sorted({c[1] for c in stack if c[1]})})
             val = None
@@ -106,18 +118,24 @@ def merge(raw: list[dict]) -> list[dict]:
                 e["v"][r["field"]] += r["value"]
             elif r["op"] == "half":
                 e["v"][r["field"]] //= 2
+            elif r["op"] == "double":
+                e["v"][r["field"]] *= 2
+            elif r["op"] == "var":
+                e.setdefault("var", [0, 0, 0])[r["field"]] = r["value"]
             continue
         key = tuple(c for c in r["cond"] if not (c == "player" and any(k.startswith("skill:") for k in r["cond"])))
         g = conds.setdefault(key, {"cond": list(key), "changes": {}})
-        ch = g["changes"].setdefault(r["buff"], {"buff": r["buff"], "add": [0, 0, 0], "set": [None, None, None], "half": [False] * 3})
+        ch = g["changes"].setdefault(r["buff"], {"buff": r["buff"], "add": [0, 0, 0], "set": [None, None, None], "mul": [1, 1, 1]})
         f = r["field"]
         if r["op"] == "add":
             ch["add"][f] += r["value"]
         elif r["op"] == "mov":
             ch["set"][f], ch["add"][f] = r["value"], 0
         elif r["op"] == "half":
-            ch["half"][f] = True
-    eff = [e for e in base.values() if any(e["v"])]
+            ch["mul"][f] *= 0.5
+        elif r["op"] == "double":
+            ch["mul"][f] *= 2
+    eff = [e for e in base.values() if any(e["v"]) or e.get("var")]
     groups = [{"cond": g["cond"], "changes": list(g["changes"].values())} for g in conds.values()]
     return eff, groups
 

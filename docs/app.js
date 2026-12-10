@@ -116,7 +116,13 @@ function fxText(e) {
   const en = lang === "en", n = esc(L(e.name)), v = e.value, s = e.sub;
   const up = en ? " Up" : "上昇", down = en ? " Down" : "低下";
   const T = (x) => (en ? ` ${x} turn${x === 1 ? "" : "s"}` : `${x}ターン`), N = (x) => (en ? ` ${x} time${x === 1 ? "" : "s"}` : `${x}回`);
-  const rate = (x) => (x >= 10000 ? (en ? "guaranteed" : "必中") : `${x}%`);
+  const rate = (x) => (e.var?.[2] ? (en ? "variable" : "可変") : x >= 10000 ? (en ? "guaranteed" : "必中") : `${x}%`);
+  if (e.var?.[0]) {
+    // 効果量が使用者側の値で実行時に決まるもの
+    const neg = e.var[0] < 0, amt = `<b title="${en ? "Determined at runtime by the caster" : "使用者側の値により実行時に決定"}">${en ? "variable" : "可変"}</b>`;
+    const r = e.rate && e.rate < 10000 ? `<span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : "";
+    return ["stat", "elem"].includes(FX.get(e.buff)) ? `${n}${neg ? down : up} ${amt}${neg ? r : ""}` : `${n} ${amt}${r}`;
+  }
   switch (FX.get(e.buff)) {
     case "ail": return [13, 16].includes(e.buff) ? `${n} <b>${rate(e.rate)}</b>` : `${n} <b>${v}</b><span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>`;
     case "stat": return v < 0 ? `${n}${down} <b>${-v}%</b><span class="muted"> / 付与率</span> <b>${rate(e.rate)}</b>` : `${n}${up} <b>${v}%</b>`;
@@ -153,13 +159,12 @@ function fxList(s) {
     for (const ch of g.changes) {
       const prev = cur.get(ch.buff);
       const v = prev ? [prev.value, prev.sub, prev.rate] : [0, 0, 0];
-      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.half[f]) y = Math.trunc(y / 2); return y + ch.add[f]; });
-      const e = { buff: ch.buff, name: ch.name, value: nv[0], sub: nv[1], rate: nv[2] };
+      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.mul && ch.mul[f] !== 1) y = Math.trunc(y * ch.mul[f]); return y + ch.add[f]; });
+      const e = { buff: ch.buff, name: ch.name, value: nv[0], sub: nv[1], rate: nv[2], var: prev?.var };
       cur.set(ch.buff, e);
       const removed = nv.every((x) => x === 0);
       const key = `c:${s.id}:${ch.buff}:${gi}`;
-      tipReg.set(key, tipCard({ kind: "条件付き", kc: "k-cond", title: esc(g.cond.map(condText).join(" かつ ")),
-        body: `${prev ? `<span class="muted">通常</span>　${fxText(prev)}` : '<span class="muted">通常</span>　なし'}\n<span class="muted">条件時</span>　${removed ? "付与しない" : fxText(e)}` }));
+      tipReg.set(key, tipCard({ kind: "条件付き", kc: "k-cond", title: esc(g.cond.map(condText).join(" かつ ")) }));
       lines.push(`<li class="cond" data-tip="${key}">${removed ? `<s>${esc(L(ch.name))}</s>` : fxText(e)}</li>`);
     }
   });
