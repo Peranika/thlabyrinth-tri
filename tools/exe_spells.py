@@ -13,7 +13,7 @@ import re
 
 from exe_enemies import Exe
 
-FACTORY_CMP = re.compile(rb"\x81\xbd\x88\x38\x01\x00")  # cmp dword ptr [rbp+0x13888], imm32
+FACTORY_CMP = re.compile(rb"[\x81\x83]\xbd\x88\x38\x01\x00")  # cmp dword ptr [rbp+0x13888], imm32 / imm8 (ID < 128)
 BUFF_TABLE = 0xc38d4
 
 
