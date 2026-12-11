@@ -159,7 +159,9 @@ function fxList(s) {
     for (const ch of g.changes) {
       const prev = cur.get(ch.buff);
       const v = prev ? [prev.value, prev.sub, prev.rate] : [0, 0, 0];
-      const nv = v.map((x, f) => { let y = ch.set[f] != null ? ch.set[f] : x; if (ch.mul && ch.mul[f] !== 1) y = Math.trunc(y * ch.mul[f] + Math.sign(y) * 1e-6); return y + ch.add[f]; });
+      const nv = v.map((x, f) => {
+        const cp = ch.copy?.[f], src = cp && cur.get(cp[0]);  // 別バフの値を写す
+        let y = cp ? (src ? [src.value, src.sub, src.rate][cp[1]] : 0) : ch.set[f] != null ? ch.set[f] : x; if (ch.mul && ch.mul[f] !== 1) y = Math.trunc(y * ch.mul[f] + Math.sign(y) * 1e-6); return y + ch.add[f]; });
       const e = { buff: ch.buff, name: ch.name, value: nv[0], sub: nv[1], rate: nv[2], var: prev?.var };
       cur.set(ch.buff, e);
       const removed = nv.every((x) => x === 0);
@@ -223,7 +225,6 @@ function spellCard(s, opts = {}) {
 function pageHome() {
   const c = D.characters, sp = c.reduce((a, x) => a + x.spells.length, 0), sk = c.reduce((a, x) => a + x.skills.length, 0);
   return h`<h1>東方の迷宮tri データベース</h1>
-  <p class="sub">ゲームデータから直接抽出したキャラクター・スペル・スキル・ボス行動の資料集。</p>
   <div class="grid" style="margin-top:16px">
     <a class="card" href="#/chars"><div class="t">キャラクター</div><div class="s">${c.length}人 / スペル${sp} / スキル${sk}</div></a>
     <a class="card" href="#/enemies"><div class="t">敵</div><div class="s">${D.enemies.length}種（能力値・耐性・ドロップ）</div></a>
@@ -409,7 +410,6 @@ function patternView(text, keys) {
 }
 function pageBosses() {
   return h`<h1>ボス</h1>
-  <p class="sub">ゲーム内「詳細閲覧」で表示される主要行動パターン (EnemyDesc) と、能力値・ドロップ・使用スペル。</p>
   <div class="toolbar"><input id="f" placeholder="名前で絞り込み"></div>
   <div class="grid boss-grid" id="list">${D.bosses.map((b) => h`<a class="card boss-card" href="#/enemy/${b.id}" data-q="${esc(L(b.name))}">
     <div class="boss-img">${imgTag(enemyImg(b.id))}</div>
@@ -477,7 +477,7 @@ function pageEnemies() {
     const upd = () => { st.filter = f.value; st.pred = k.value === "boss" ? (e) => e.boss : k.value === "mob" ? (e) => !e.boss : null; refreshTable("enemies"); };
     f.oninput = upd; k.onchange = upd; upd();
   });
-  return h`<h1>敵</h1><p class="sub">能力値・耐性・ドロップは実行ファイル内の各敵クラスから抽出（基本値。レア敵・難易度補正は含まない）。列見出しクリックでソート。</p>
+  return h`<h1>敵</h1>
   <div class="toolbar"><input id="ef" placeholder="名前・種族で絞り込み"><select id="ek"><option value="">すべて</option><option value="mob">雑魚</option><option value="boss">ボス</option></select></div>
   ${sortTable("enemies", cols, D.enemies, { text: (e) => L(e.name) + (e.race || []).join("") })}`;
 }
@@ -545,7 +545,7 @@ function pageEquips() {
     };
     f.oninput = c.onchange = s.onchange = r.onchange = upd; upd();
   });
-  return h`<h1>サブ装備</h1><p class="sub">SubEquip.tsv より。列見出しクリックでソート、名前クリックで詳細（説明・素材・ドロップ元）。</p>
+  return h`<h1>サブ装備</h1>
   <div class="toolbar"><input id="qf" placeholder="名前・効果で絞り込み">
     <select id="qc"><option value="">カテゴリ: すべて</option>${cats.map((x) => `<option>${x}</option>`).join("")}</select>
     <select id="qs"><option value="">能力: すべて</option>${stats.map((x) => `<option>${x}</option>`).join("")}</select>
@@ -600,14 +600,14 @@ function pageDrops(_, params) {
     const upd = () => { st.filter = f.value; st.pred = k.value ? (r) => r.kind === k.value : null; refreshTable("drops"); };
     f.oninput = k.onchange = upd; upd();
   });
-  return h`<h1>ドロップテーブル</h1><p class="sub">各敵のドロップ枠（最大6）と確率。ボスは難易度ハードで2倍、ルナティックで3倍。アイテム入手率アップ系の効果は未反映。</p>
+  return h`<h1>ドロップテーブル</h1>
   <div class="toolbar"><input id="df" placeholder="アイテム名・敵名で絞り込み"><select id="dk"><option value="">種別: すべて</option>${kinds.map((x) => `<option>${x}</option>`).join("")}</select></div>
   ${sortTable("drops", cols, rows, { sort: 4, dir: -1, text: (r) => itemName(r.item) + L(r.e.name) })}`;
 }
 
 // ---- 習得スペル / 鍛練 / バフ
 function pageLearn() {
-  return h`<h1>習得スペル</h1><p class="sub">条件を満たすと誰でも習得できる特殊スペル (Learn.tsv)。</p>
+  return h`<h1>習得スペル</h1>
   <div class="spells">${D.learnables.map((s) => spellCard(s)).join("")}</div>`;
 }
 function pageTraining() {
@@ -620,7 +620,7 @@ function pageTraining() {
     for (let k = n.id + 1; by.has(k) && baseOf(by.get(k).name.ja) === baseOf(base.name.ja) && /[+＋]$/.test(by.get(k).name.ja); k++) chain.push(by.get(k));
     chains.set(n.id, chain);
   }
-  return h`<h1>鍛練スキルツリー</h1><p class="sub">全キャラ共通の鍛練ツリー (00_T.csv)。各ノードは「＋」段階を含みます。</p>
+  return h`<h1>鍛練スキルツリー</h1>
   ${treeView(tree, (x) => by.get(x), { training: true })}
   <h2>スキル一覧</h2>
   <table class="list"><thead><tr><th>スキル</th><th>コスト</th><th>効果</th></tr></thead><tbody>
