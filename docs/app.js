@@ -769,7 +769,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty("--hh", hdr.
 window.addEventListener("scroll", hideTip, { passive: true });
 
 // ------------------------------------------------------------ boot
-Promise.all(FILES.map((f) => fetch(`data/${f}.json`).then((r) => r.json()))).then((res) => {
+Promise.all(FILES.map((f) => fetch(`data/${f}.json`, { cache: "no-cache" }).then((r) => r.json()))).then((res) => {
   FILES.forEach((f, i) => (D[f] = res[i]));
   D.bosses = D.enemies.filter((e) => e.boss);
   D.spellById = new Map(D.commonActions.map((s) => [s.id, s]));
