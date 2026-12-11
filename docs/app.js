@@ -497,7 +497,7 @@ function pageEnemy(id) {
   return h`<div class="chara-head"><div><div class="sub">#${b.id}${b.boss ? " / BOSS" : ""}${b.race?.length ? " / " + b.race.join("・") : ""}</div><h1>${esc(L(b.name))}</h1></div>
     ${pageNav(prev, next, "enemy")}</div>
   <div class="enemy-top">${imgTag(enemyImg(b.id), "enemy-img")}<div class="enemy-info">
-  ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${ico(k, "ico ico-l")}<span>${k}</span></th>`).join("")}<th>EXP</th><th>G</th></tr>
+  ${b.stats ? h`<table class="res stat" style="width:${(Object.keys(b.stats).length + 3) * 76}px"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${ico(k, "ico ico-l")}<span>${k}</span></th>`).join("")}<th>EXP</th><th>G</th></tr>
     <tr><td>${b.lv}</td>${Object.values(b.stats).map((v) => `<td>${n0(v)}</td>`).join("")}<td>${n0(b.exp)}</td><td>${n0(b.gold)}</td></tr></table>
     ${b.rematch ? `<p class="muted small">再戦時の報酬: EXP ${n0(b.rematch.exp)} / ${n0(b.rematch.gold)}G</p>` : ""}
 ` : '<p class="muted">能力値は戦闘時に動的に決まる敵です。</p>'}

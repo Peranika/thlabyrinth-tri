@@ -221,3 +221,4 @@ ul.fx b { color: #fff; font-weight: 700; }
 .boss-card:hover .boss-img img { transform: scale(1.04); }
 .boss-weak { margin-top: 4px; }
 .chip.kind, .chip.boss { font-size: 10px; padding: 0 5px; line-height: 1.5; vertical-align: 1px; margin-left: 2px; }
+table.res.stat { table-layout: fixed; }
