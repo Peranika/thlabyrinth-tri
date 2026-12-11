@@ -113,7 +113,7 @@ const FX = (() => {
   return m;
 })();
 function fxText(e) {
-  const en = lang === "en", n = esc(L(e.name)), v = e.value, s = e.sub;
+  const en = lang === "en", n = ico(e.name.ja) + esc(L(e.name)), v = e.value, s = e.sub;
   const up = en ? " Up" : "上昇", down = en ? " Down" : "低下";
   const T = (x) => (en ? ` ${x} turn${x === 1 ? "" : "s"}` : `${x}ターン`), N = (x) => (en ? ` ${x} time${x === 1 ? "" : "s"}` : `${x}回`);
   const rate = (x) => (e.var?.[2] ? (en ? "variable" : "可変") : x >= 10000 ? (en ? "guaranteed" : "必中") : `${x}%`);
@@ -177,7 +177,7 @@ const buffLink = (e) => (buffDesc(L(e.name)) ? `<span class="buff-fx" data-tip="
 // ------------------------------------------------------------ spell card
 function powerText(p) {
   if (!p) return "";
-  const parts = Object.entries(p.stats).map(([k, v]) => `${k} ${v}%`);
+  const parts = Object.entries(p.stats).map(([k, v]) => `${ico(k)}${esc(k)} ${v}%`);
   return parts.join(" + ") || "—";
 }
 function spellFacts(s, compact = false) {
@@ -189,8 +189,8 @@ function spellFacts(s, compact = false) {
     if (s.element?.length) rows.push(["属性", elChips(s.element)]);
   }
   if (s.effects?.length || s.condEffects?.length) rows.push(["基本効果", fxList(s)]);
-  if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", esc(powerText(s.power))]);
-  if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${k} ${v}%`).join(" + ")]);
+  if (s.power) rows.push([s.power.kind === "heal" ? "回復依存" : "威力(能力依存)", powerText(s.power)]);
+  if (s.defense) rows.push(["敵側防御効果", Object.entries(s.defense).map(([k, v]) => `${ico(k)}${esc(k)} ${v}%`).join(" + ")]);
   if (s.rate) rows.push([s.power?.kind === "heal" ? "回復倍率" : "ダメ倍率", `${s.rate}%`]);
   if (s.hit) rows.push(["命中補正", s.hit >= 10000 ? "必中" : (s.hit > 0 ? "+" : "") + s.hit]);
   if (s.delay) rows.push(["発動後行動値", s.delay < 0 ? "—" : s.delay]);
@@ -447,7 +447,7 @@ function refreshTable(id) {
   const el = document.getElementById(id); if (!el) return;
   el.tBodies[0].innerHTML = tableBody(id);
   const st = tables[id];
-  el.querySelectorAll("th").forEach((th, i) => (th.textContent = st.cols[i].label + (st.key === i ? (st.dir > 0 ? " ▲" : " ▼") : "")));
+  el.querySelectorAll("th").forEach((th, i) => (th.innerHTML = st.cols[i].label + (st.key === i ? (st.dir > 0 ? " ▲" : " ▼") : "")));
   const cnt = document.getElementById(id + "-count"); if (cnt) cnt.textContent = `${st.count}件`;
 }
 const n0 = (v) => (v == null ? "" : Number(v).toLocaleString());
@@ -465,7 +465,7 @@ function pageEnemies() {
     { label: "ID", get: (e) => e.id, num: true },
     { label: "名前", get: (e) => L(e.name), fmt: (e) => `<a href="#/enemy/${e.id}">${esc(L(e.name))}</a>${e.boss ? ' <span class="chip boss">BOSS</span>' : ""}` },
     { label: "Lv", get: (e) => e.lv, num: true },
-    ...S.map((k) => ({ label: k, get: (e) => e.stats?.[k], num: true, fmt: (e) => n0(e.stats?.[k]) })),
+    ...S.map((k) => ({ label: `${ico(k)}${k}`, get: (e) => e.stats?.[k], num: true, fmt: (e) => n0(e.stats?.[k]) })),
     { label: "EXP", get: (e) => e.exp, num: true, fmt: (e) => n0(e.exp) },
     { label: "G", get: (e) => e.gold, num: true, fmt: (e) => n0(e.gold) },
     { label: "弱点", get: (e) => weakList(e).join(""), fmt: (e) => elChips(weakList(e)), cls: "nowrap" },
@@ -497,7 +497,7 @@ function pageEnemy(id) {
   return h`<div class="chara-head"><div><div class="sub">#${b.id}${b.boss ? " / BOSS" : ""}${b.race?.length ? " / " + b.race.join("・") : ""}</div><h1>${esc(L(b.name))}</h1></div>
     ${pageNav(prev, next, "enemy")}</div>
   <div class="enemy-top">${imgTag(enemyImg(b.id), "enemy-img")}<div class="enemy-info">
-  ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${k}</th>`).join("")}<th>EXP</th><th>G</th></tr>
+  ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${ico(k)}${k}</th>`).join("")}<th>EXP</th><th>G</th></tr>
     <tr><td>${b.lv}</td>${Object.values(b.stats).map((v) => `<td>${n0(v)}</td>`).join("")}<td>${n0(b.exp)}</td><td>${n0(b.gold)}</td></tr></table>
     ${b.rematch ? `<p class="muted small">再戦時の報酬: EXP ${n0(b.rematch.exp)} / ${n0(b.rematch.gold)}G</p>` : ""}
     ${b.boss ? '<p class="muted small">ボスは難易度ハードで EXP・お金・ドロップ率が2倍、ルナティックで3倍。</p>' : ""}` : '<p class="muted">能力値は戦闘時に動的に決まる敵です。</p>'}
@@ -524,7 +524,7 @@ function pageEquips() {
   const cols = [
     { label: "名前", cls: "name-cell", get: (q) => L(q.name), fmt: (q) => `<a href="#/equip/${q.id}">${esc(L(q.name))}</a>${q.rarity ? ` <span class="chip rare">${q.rarity}</span>` : ""}` },
     { label: "R", get: (q) => q.rank, num: true },
-    ...ST.map((k) => ({ label: k, get: (q) => q.stats[k], num: true })),
+    ...ST.map((k) => ({ label: `${ico(k)}${k}`, get: (q) => q.stats[k], num: true })),
     { label: "属性耐性", get: (q) => resSum(q, ELEMS), fmt: (q) => resChips(q.stats, ELEMS), cls: "res-cell" },
     { label: "異常・低下耐性", get: (q) => resSum(q, AILS), fmt: (q) => resChips(q.stats, AILS), cls: "res-cell" },
     { label: "特殊効果", get: (q) => (q.bonuses || []).map((b) => L(b.name)).join(" "), fmt: (q) => bonusText(q, "<br>"), cls: "small nowrap" },
