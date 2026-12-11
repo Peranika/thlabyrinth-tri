@@ -500,14 +500,12 @@ function pageEnemy(id) {
   ${b.stats ? h`<table class="res stat"><tr><th>Lv</th>${Object.keys(b.stats).map((k) => `<th>${ico(k, "ico ico-l")}<span>${k}</span></th>`).join("")}<th>EXP</th><th>G</th></tr>
     <tr><td>${b.lv}</td>${Object.values(b.stats).map((v) => `<td>${n0(v)}</td>`).join("")}<td>${n0(b.exp)}</td><td>${n0(b.gold)}</td></tr></table>
     ${b.rematch ? `<p class="muted small">再戦時の報酬: EXP ${n0(b.rematch.exp)} / ${n0(b.rematch.gold)}G</p>` : ""}
-    ${b.boss ? '<p class="muted small">ボスは難易度ハードで EXP・お金・ドロップ率が2倍、ルナティックで3倍。</p>' : ""}` : '<p class="muted">能力値は戦闘時に動的に決まる敵です。</p>'}
+` : '<p class="muted">能力値は戦闘時に動的に決まる敵です。</p>'}
   ${resTable(b.element, "属性")}${resTable(b.ailment, "異常")}${resTable(b.debuff, "低下")}
-  <p class="muted small">耐性値は 100 が標準、低いほど弱い（属性は100未満を弱点として表示）。</p>
   ${b.drops?.length ? h`<h3>ドロップ</h3><table class="list"><tbody>${b.drops.map((d) => `<tr><td>${itemLink(d.item)}</td><td class="num">${(d.rate / 100).toFixed(d.rate % 100 ? 2 : 0)}%</td></tr>`).join("")}</tbody></table>` : ""}
   </div></div>
   ${L(b.desc) ? `<h2>主要行動パターン</h2>${patternView(L(b.desc), keys)}` : ""}
   <h2>使用スペル (${spells.length}${b.autoAttack ? " + 通常攻撃" : ""})</h2>
-  <p class="muted small">行動決定処理 (AI) から呼ばれるスペルと、行動パターン文中の技名から抽出。${b.autoAttack ? "通常攻撃は攻撃と魔力の高い方で近接/弾幕が決まる。" : ""}</p>
   <div class="spells">${spells.map((s) => spellCard(s)).join("")}</div>`;
 }
 const pageBoss = pageEnemy;
@@ -638,7 +636,7 @@ function pageBuffs() {
 function pageAbout() {
   return h`<h1>凡例・注意事項</h1>
   <div class="note-box">テキストデータ (Content/txt1/*.tsv, data1/SkillTree/*.csv) と、実行ファイル内の敵クラス定義から自動抽出した非公式データです。
-  スペルのバフ効果量など、プログラム中で計算される値は含まれていません。</div>
+  スペル処理内で動的に計算される値 (結界・回復量など) は含まれていません。</div>
   <h2>敵データ</h2>
   <dl class="kv">
     <dt>能力値</dt><dd>各敵クラスのコンストラクタが設定する基本値 (Lv, HP, 攻撃, 魔力, 防御, 精神, 敏捷, 命中, 回避, EXP, お金)。レア敵は HP+1/3・能力+20%・EXP/お金1.5倍の補正が別途かかる。</dd>
