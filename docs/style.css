@@ -222,3 +222,5 @@ ul.fx b { color: #fff; font-weight: 700; }
 .boss-weak { margin-top: 4px; }
 .chip.kind, .chip.boss { font-size: 10px; padding: 0 5px; line-height: 1.5; vertical-align: 1px; margin-left: 2px; }
 table.res.stat { table-layout: fixed; }
+.tip-cond { color: #8fc7ff; font-size: 12.5px; }
+.tip-cond span { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; font-size: 11px; color: #111; background: #8fc7ff; font-weight: 700; }

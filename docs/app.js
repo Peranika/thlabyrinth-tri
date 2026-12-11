@@ -166,7 +166,11 @@ function fxList(s) {
       cur.set(ch.buff, e);
       const removed = nv.every((x) => x === 0);
       const key = `c:${s.id}:${ch.buff}:${gi}`;
-      tipReg.set(key, tipCard({ kind: "条件付き", kc: "k-cond", title: esc(g.cond.map(condText).join(" かつ ")) }));
+      // 効果の説明カードに条件を帯で添える (ホバー対象を1つにするため同じツールチップにまとめる)
+      const bd = buffDesc(L(ch.name));
+      tipReg.set(key, tipCard({ kind: "条件付き効果", kc: "k-cond", title: esc(L(bd?.name) || L(ch.name)),
+        extra: `<div class="tip-cond"><span>発動条件</span>${esc(g.cond.map(condText).join(" かつ "))}</div>`,
+        body: bd ? esc(L(bd.desc)) : "" }));
       lines.push(`<li class="cond" data-tip="${key}">${removed ? `<s>${esc(L(ch.name))}</s>` : fxText(e)}</li>`);
     }
   });
