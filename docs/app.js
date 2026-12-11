@@ -246,7 +246,7 @@ function pageHome() {
 function pageChars() {
   return h`<h1>キャラクター</h1>
   <div class="toolbar"><input id="f" placeholder="名前で絞り込み"></div>
-  <div class="grid" id="list">${D.characters.map((c) => h`<a class="card chara-card" href="#/char/${c.id}" data-q="${esc(L(c.name) + L(c.fullName) + L(c.className))}">${imgTag(charaImg(c.id, "_s"), "thumb-s")}
+  <div class="grid" id="list">${D.characters.map((c) => h`<a class="card chara-card" href="#/char/${c.id}" data-q="${esc(L(c.name) + L(c.fullName) + L(c.className))}">${charaThumb(c.id)}
     <div class="s">No.${c.id} ${esc(L(c.className))}</div><div class="t">${esc(L(c.fullName))}</div>
     <div class="s">スペル${c.spells.length} / スキル${c.skills.length}</div></a>`).join("")}</div>`;
 }
@@ -425,6 +425,27 @@ function pageBosses() {
 const charaImg = (id, s = "") => `img/chara/${String(id).padStart(3, "0")}${s}.webp`;
 const enemyImg = (id) => `img/enemy/${String(id).padStart(5, "0")}.webp`;
 const imgTag = (src, cls = "") => `<img class="${cls}" src="${src}" loading="lazy" alt="" onerror="this.remove()">`;
+// バストアップ画像 (StandS) 内の顔の中心位置 (幅・高さに対する割合)。サムネイルで顔を中央に寄せるのに使う
+const CHARA_FACE = {
+  1:[.63,.55],2:[.62,.5],3:[.56,.58],4:[.56,.47],5:[.55,.47],6:[.5,.45],7:[.5,.52],8:[.51,.48],9:[.5,.45],10:[.6,.43],11:[.46,.45],12:[.48,.55],
+  13:[.65,.55],14:[.64,.5],15:[.68,.5],16:[.51,.55],17:[.7,.47],18:[.56,.47],19:[.47,.55],20:[.57,.52],21:[.48,.58],22:[.69,.56],23:[.42,.53],24:[.69,.64],
+  25:[.44,.5],26:[.57,.55],27:[.49,.57],28:[.67,.55],29:[.5,.45],30:[.65,.43],31:[.52,.48],32:[.56,.53],33:[.74,.46],34:[.53,.5],35:[.45,.53],36:[.53,.54],
+  37:[.49,.57],38:[.66,.56],39:[.49,.57],40:[.59,.46],41:[.56,.46],42:[.55,.52],43:[.57,.43],44:[.49,.55],45:[.57,.4],46:[.52,.58],47:[.73,.49],48:[.56,.46],
+};
+// 枠 (overflow: hidden) 内で画像を THUMB_ZOOM 倍の幅に拡大し、点 (fx, fy) が中央に来るよう配置する (はみ出しはクランプ)
+const THUMB_ZOOM = 1.5;
+function centerFace(img, fx, fy) {
+  const box = img.parentNode, iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!box.clientWidth || !box.clientHeight || !iw || !ih) return;
+  const w = THUMB_ZOOM, h = (w * (box.clientWidth / box.clientHeight) * ih) / iw; // 枠の幅・高さを 1 とした画像サイズ
+  const pos = (f, size) => Math.min(0, Math.max(1 - size, 0.5 - f * size)) * 100;
+  Object.assign(img.style, { width: `${w * 100}%`, left: `${pos(fx, w).toFixed(1)}%`, top: `${pos(fy, h).toFixed(1)}%` });
+}
+const charaThumb = (id) => {
+  const f = CHARA_FACE[id];
+  const onload = f ? ` onload="centerFace(this,${f[0]},${f[1]})"` : "";
+  return `<div class="thumb-s"><img src="${charaImg(id, "_s")}" loading="lazy" alt=""${onload} onerror="this.parentNode.remove()"></div>`;
+};
 
 // ---- 汎用ソート表
 const tables = {};

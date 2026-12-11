@@ -184,7 +184,8 @@ table.res td.resist { color: var(--accent2); }
 .enemy-card { display: flex !important; gap: 10px; align-items: center; }
 .thumb { width: 64px; height: 64px; object-fit: contain; flex: none; }
 .chara-card { display: flex !important; flex-direction: column; }
-.thumb-s { width: 100%; height: 110px; object-fit: cover; object-position: top; border-radius: 6px; margin-bottom: 6px; }
+.thumb-s { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 6px; margin-bottom: 6px; }
+.thumb-s img { position: absolute; left: 0; top: 0; width: 100%; }
 td.name-cell { min-width: 13em; }
 
 /* アイコン */
