@@ -225,7 +225,7 @@ def parse_defense(raw: str) -> dict | None:
 def spell_record(g: Game, sid: int) -> dict | None:
     sp = g.tbl("Spell.tsv")
     name = sp.get(sid, 0)
-    if not clean(name):
+    if not clean(name) or re.fullmatch(r"-\d+", clean(name)):  # "-9" 等は空き枠のダミー
         return None
     battle = g.tbl("Battle.tsv")
     row = lambda c: sp.get(sid, c)
@@ -265,6 +265,8 @@ def skill_record(g: Game, kid: int) -> dict | None:
     sk = g.tbl("Skill.tsv")
     name = clean(sk.get(kid, 0))
     if not name or name.startswith("-") or "↓" in name:
+        return None
+    if "---" in name or re.fullmatch(r"S\d+", name):  # "■09チルノ-----" 等の区切り行・"S2169" 等の未使用枠
         return None
     return {
         "id": kid,
