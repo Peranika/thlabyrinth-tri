@@ -279,8 +279,15 @@ function treeView(nodes, lookup, opts = {}) {
     const p = pos.get(r); if (!p) continue;
     lines.push(`<line data-a="${r}" data-b="${n.id}" x1="${cx(p)}" y1="${cy(p)}" x2="${cx(n)}" y2="${cy(n)}"/>`);
   }
+  // 強化関係: 「X」:… / X＋ は X を強化する。同じ強化元を持つノード群をファミリーとしてホバー時に色分けハイライト
+  const famKey = (s) => canon(baseOf(s.name.ja));
+  const isUpgrade = (nm) => /[:：]|[＋+]$|^「[^」]+」./.test(nm.trim()); // 「X」:… / X＋ / 「X」… は強化スキル
+  const famCount = new Map();
+  for (const n of nodes) { const s = lookup(n.id); if (s) famCount.set(famKey(s), (famCount.get(famKey(s)) || 0) + 1); }
   const boxes = nodes.map((n) => {
     const s = lookup(n.id); if (!s) return "";
+    const fk = famKey(s), fam = famCount.get(fk) > 1
+      ? ` data-fam="${esc(fk)}" data-role="${isUpgrade(s.name.ja) ? "up" : "root"}"` : "";
     const full = L(s.name), parts = full.split(/[:：]/);
     const label = parts.length > 1 ? `<span class="k">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full);
     const isSpell = n.id < 2000 && !opts.training;
@@ -290,7 +297,7 @@ function treeView(nodes, lookup, opts = {}) {
       title: parts.length > 1 ? `<span class="tip-pre">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full),
       id: `#${n.id}`, meta: [s.cost != null ? `取得コスト <b>${s.cost}</b> pt` : "", s.shared ? "他キャラと共通" : ""].filter(Boolean),
       body: decorate(L(s.desc)) }));
-    return `<div class="node${isSpell ? " spell-node" : ""}${s.shared ? " shared" : ""}" data-id="${n.id}" data-jump="${isSpell ? "sp" : "sk"}-${n.id}"
+    return `<div class="node${isSpell ? " spell-node" : ""}${s.shared ? " shared" : ""}" data-id="${n.id}"${fam} data-jump="${isSpell ? "sp" : "sk"}-${n.id}"
       data-tip="${key}" style="left:${n.col * W}px;top:${n.row * H}px">${label}<span class="c">${s.cost ?? ""}</span></div>`;
   }).join("");
   return `<div class="tree-wrap"><div class="tree" style="width:${cols * W}px;height:${rows * H}px">
@@ -321,7 +328,7 @@ function pageChar(id) {
   <div class="spells">${own.map((s) => spellCard(s, { upgrades: ups.get(s.id) })).join("")}</div>
   ${shared.length ? `<h3>ツリー上の共通スペル</h3><div class="spells">${shared.map((s) => spellCard(s, { upgrades: ups.get(s.id) })).join("")}</div>` : ""}
   <h2>固有スキルツリー</h2>
-  <div class="legend"><span>紫枠: スペル</span><span>点線枠: 他キャラと共通</span><span>右下: 取得コスト</span><span>線: 前提スキル</span><span>クリックで詳細へ移動</span></div>
+  <div class="legend"><span>紫枠: スペル</span><span>点線枠: 他キャラと共通</span><span>右下: 取得コスト</span><span>線: 前提スキル</span><span>ホバー: <b class="lg-root">強化元</b> / <b class="lg-up">強化スキル</b></span><span>クリックで詳細へ移動</span></div>
   ${c.tree.length ? treeView(c.tree, (x) => all.get(x)) : '<p class="muted">ツリーデータなし</p>'}
   <h2>スキル一覧 (${c.skills.length})</h2>
   <table class="list"><thead><tr><th>スキル</th><th class="nowrap">コスト</th><th>効果</th></tr></thead><tbody>
@@ -771,6 +778,12 @@ app.addEventListener("mouseout", (e) => {
   if (node) highlight(node.dataset.id, false);
 });
 function highlight(id, on) {
+  const node = document.querySelector(`.node[data-id="${id}"]`);
+  if (node?.dataset.fam) node.parentNode.querySelectorAll(".node[data-fam]").forEach((x) => {
+    if (x.dataset.fam !== node.dataset.fam) return;
+    x.classList.toggle("fam-root", on && x.dataset.role === "root");
+    x.classList.toggle("fam-up", on && x.dataset.role === "up");
+  });
   document.querySelectorAll(`line[data-a="${id}"],line[data-b="${id}"]`).forEach((l) => {
     l.classList.toggle("hl", on);
     const other = l.dataset.a === id ? l.dataset.b : l.dataset.a;
