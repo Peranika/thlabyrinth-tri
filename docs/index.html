@@ -4,36 +4,39 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>東方の迷宮tri データベース</title>
+<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="favicon.png" sizes="192x192">
+<link rel="apple-touch-icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=20261214a">
+<link rel="stylesheet" href="style.css?v=20261215a">
 </head>
 <body>
 <header class="site-header">
-  <a class="brand" href="#/">東方の迷宮tri <span>DB</span></a>
+  <a class="brand" href="#/" data-en="Labyrinth of Touhou Tri <span>DB</span>">東方の迷宮tri <span>DB</span></a>
   <nav>
-    <a href="#/chars" data-nav="chars">キャラクター</a>
-    <a href="#/enemies" data-nav="enemies">敵</a>
-    <a href="#/bosses" data-nav="bosses">ボス</a>
-    <a href="#/equips" data-nav="equips">装備</a>
-    <a href="#/drops" data-nav="drops">ドロップ</a>
-    <a href="#/learn" data-nav="learn">習得スペル</a>
-    <a href="#/training" data-nav="training">鍛練ツリー</a>
-    <a href="#/buffs" data-nav="buffs">バフ・状態異常</a>
-    <a href="#/patches" data-nav="patches">パッチノート</a>
+    <a href="#/chars" data-nav="chars" data-en="Characters">キャラクター</a>
+    <a href="#/enemies" data-nav="enemies" data-en="Enemies">敵</a>
+    <a href="#/bosses" data-nav="bosses" data-en="Bosses">ボス</a>
+    <a href="#/equips" data-nav="equips" data-en="Equipment">装備</a>
+    <a href="#/drops" data-nav="drops" data-en="Drops">ドロップ</a>
+    <a href="#/learn" data-nav="learn" data-en="Learnable">習得スペル</a>
+    <a href="#/training" data-nav="training" data-en="Training">鍛練ツリー</a>
+    <a href="#/buffs" data-nav="buffs" data-en="Buffs">バフ・状態異常</a>
+    <a href="#/patches" data-nav="patches" data-en="Patch Notes">パッチノート</a>
   </nav>
   <form class="search" id="search-form">
-    <input id="search" type="search" placeholder="スペル・スキル・敵・装備を検索" autocomplete="off">
+    <input id="search" type="search" placeholder="スペル・スキル・敵・装備を検索" data-en-ph="Search spells, skills, enemies, equipment" autocomplete="off">
   </form>
-  <button id="lang" class="lang" title="表示言語">JA / EN</button>
+  <button id="lang" class="lang" title="表示言語 / Language">JA / EN</button>
 </header>
-<main id="app"><p class="loading">読み込み中…</p></main>
-<footer class="site-footer">
+<main id="app"><p class="loading" data-en="Loading…">読み込み中…</p></main>
+<footer class="site-footer" data-en="Unofficial database extracted automatically from the game data (text tables and executable). Some interpretations of the numbers are estimates (&lt;a href=&quot;#/about&quot;&gt;notes&lt;/a&gt;).">
   ゲームデータ (テキスト表・実行ファイル) から自動抽出した非公式データベースです。
   数値の意味の一部は推定を含みます（<a href="#/about">凡例・注意事項</a>）。
 </footer>
 <div id="pop" class="pop" hidden></div>
-<script src="app.js?v=20261214a"></script>
+<script src="app.js?v=20261215a"></script>
 </body>
 </html>

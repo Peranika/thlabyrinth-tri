@@ -341,6 +341,29 @@ def resolve_tree(grid, is_node) -> list[dict]:
     return nodes
 
 
+# ゲーム用語の英語表記: (表, 行) の JP/EN 対応から作る。サイトの英語表示で用語を置き換えるのに使う
+TERM_ROWS = {
+    "Party.tsv": [*range(10, 38), 46, 53, 61, *range(170, 184), *range(210, 225), 250, 251],
+    "Battle.tsv": [94, 168, 172, 174, 176, 197, 198, *range(200, 204), *range(210, 214), *range(220, 223), 230, 231, 280],
+}
+TERM_EXTRA = {"物攻": "PHY Atk", "魔攻": "MYS Atk", "補助": "Support", "回復": "Heal", "素材": "Material",
+              "休憩": "Break Item", "特殊": "Special Item", "覚醒アイテム": "Awakening Item", "サブ装備": "Sub Equipment", "MP回復": "MP Regen"}
+
+
+def game_terms(g: Game) -> dict:
+    terms = {}
+    for name, rows in TERM_ROWS.items():
+        ja, en = g.tbl(name), g.tbl(name, "EN")
+        for i in rows:
+            a, b = (ja.get(i) or "").strip(), (en.get(i) or "").strip()
+            if a and b and a != b:
+                terms.setdefault(a, b)
+    terms.update(TERM_EXTRA)
+    for k in list(ELEMENTS.values()) + AILMENTS + ["低下"]:  # 装備の「炎耐性」等
+        terms[f"{k}耐性"] = f"{terms.get(k, k)} Res."
+    return terms
+
+
 # ---------------------------------------------------------------- 本体
 def build(g: Game) -> dict:
     party = g.tbl("Party.tsv")
@@ -499,6 +522,7 @@ def build(g: Game) -> dict:
         "powerStats": POWER_STATS,
         "defStats": DEF_STATS,
         "ailments": AILMENTS, "debuffs": DEBUFFS, "races": RACES, "categories": CATEGORIES, "equipStats": EQUIP_STATS,
+        "terms": game_terms(g),
     }
     return out
 

@@ -18,7 +18,7 @@ tools/extract.py         ゲームデータ → docs/data/*.json の抽出スク
 tools/exe_enemies.py     exe の逆アセンブルによる敵データ抽出 (pefile, capstone)
 tools/patches.py         ReadMe_{JP,EN}.txt の更新履歴 → パッチノート (名前をデータと照合してリンク)
 tools/dxa.py             DxLib アーカイブ (.dxa v8) 読み出し
-tools/extract_images.py  立ち絵・敵画像 → docs/img/ (Pillow。既定では git 管理外)
+tools/extract_images.py  立ち絵・敵画像・アイコン → docs/img/、ファビコン → docs/favicon.* (Pillow)
 docs/              GitHub Pages で公開する静的サイト (ビルド不要)
   index.html, app.js, style.css
   data/*.json      抽出結果 (生成物)
