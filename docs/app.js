@@ -50,11 +50,44 @@ function decorate(text) {
   });
 }
 
+// ------------------------------------------------------------ 出どころ (スペル・スキルの使用者)
+// ツールチップやスペルカードの右上に ID の代わりに表示する。D.src: ID → [{name, href}] (boot で構築)
+const SRC_LIMIT = 2;
+function srcList(id) { return D.src?.get(id) || []; }
+function srcText(id) {
+  const l = srcList(id);
+  if (!l.length) return esc(`#${id}`);
+  const more = l.length > SRC_LIMIT ? tr(` 他${l.length - SRC_LIMIT}`, ` +${l.length - SRC_LIMIT}`) : "";
+  return esc(l.slice(0, SRC_LIMIT).map((x) => L(x.name)).join(" / ") + more);
+}
+function srcHtml(id) {
+  const l = srcList(id);
+  if (!l.length) return esc(`#${id}`);
+  const shown = l.slice(0, SRC_LIMIT).map((x) => `<a href="${x.href}">${esc(L(x.name))}</a>`).join(" / ");
+  const rest = l.slice(SRC_LIMIT);
+  return shown + (rest.length ? ` <span title="${esc(rest.map((x) => L(x.name)).join("\n"))}">${tr(`他${rest.length}`, `+${rest.length}`)}</span>` : "");
+}
+function buildSources() {
+  const m = new Map(), add = (id, name, href) => {
+    const l = m.get(id) || m.set(id, []).get(id);
+    if (!l.some((x) => x.href === href)) l.push({ name, href });
+  };
+  // 固有 → 共通扱いでツリーに載っているキャラ の順 (shared は他キャラのツリーにも載っているもの)
+  for (const pass of [false, true]) for (const c of D.characters)
+    for (const s of [...c.spells, ...c.skills]) if (!!s.shared === pass && !(pass && m.has(s.id))) add(s.id, c.name, `#/char/${c.id}`);
+  for (const s of D.learnables) add(s.id, { ja: "習得スペル", en: "Learnable Spell" }, "#/learn");
+  for (const s of D.training.skills) add(s.id, { ja: "鍛練", en: "Training" }, "#/training");
+  for (const s of D.commonActions) add(s.id, { ja: "共通行動", en: "Common Action" }, "#/");
+  for (const e of D.enemies) for (const id of e.spellIds || []) if (!D.commonActions.some((a) => a.id === id)) add(id, e.name, `#/enemy/${e.id}`);
+  return m;
+}
+
 // ------------------------------------------------------------ popup (ツールチップ)
 const tipReg = new Map();
 function tipCard({ kind, kc = "", title, id = "", meta = [], body = "", extra = "" }) {
+  const src = id ? srcText(id) : "";
   return `<div class="tip ${kc}"><div class="tip-head">${kind ? `<span class="tip-kind">${esc(kind)}</span>` : ""}
-    <span class="tip-title">${title}</span>${id ? `<span class="tip-id">${esc(id)}</span>` : ""}</div>
+    <span class="tip-title">${title}</span>${src ? `<span class="tip-id">${src}</span>` : ""}</div>
     ${meta.length ? `<div class="tip-meta">${meta.map((m) => `<span>${m}</span>`).join("")}</div>` : ""}
     ${extra ? `<div class="tip-sec">${extra}</div>` : ""}${body ? `<div class="tip-body">${body}</div>` : ""}</div>`;
 }
@@ -62,11 +95,11 @@ function spellTip(s) {
   const meta = [`MP <b>${s.mp || 0}</b>`];
   if (s.range) meta.push(esc(rangeText(s.range)));
   if (s.element?.length) meta.push(elChips(s.element));
-  return tipCard({ kind: s.cat ? term(s.cat) : tr("スペル", "Spell"), kc: "k-spell", title: esc(L(s.name)), id: `#${s.id}`, meta,
+  return tipCard({ kind: s.cat ? term(s.cat) : tr("スペル", "Spell"), kc: "k-spell", title: esc(L(s.name)), id: s.id, meta,
     extra: spellFacts(s, true), body: L(s.desc) ? decorate(L(s.desc)) : "" });
 }
 function skillTip(k) {
-  return tipCard({ kind: k.id >= 7000 ? tr("鍛練", "Training") : tr("スキル", "Skill"), kc: "k-skill", title: esc(L(k.name)), id: `#${k.id}`, meta: [`${tr("コスト", "Cost")} <b>${k.cost}</b>`],
+  return tipCard({ kind: k.id >= 7000 ? tr("鍛練", "Training") : tr("スキル", "Skill"), kc: "k-skill", title: esc(L(k.name)), id: k.id, meta: [`${tr("コスト", "Cost")} <b>${k.cost}</b>`],
     body: decorate(L(k.desc)) });
 }
 function buffTip(n) {
@@ -225,7 +258,7 @@ function spellCard(s, opts = {}) {
   return h`<div class="spell" id="sp-${s.id}" data-sid="${s.id}">
     <div class="head">${s.cat ? `<span class="chip cat-${s.cat}">${term(s.cat)}</span>` : ""}
       <span class="name">${esc(L(s.name))}</span>${s.shared ? `<span class="chip">${tr("共通", "Shared")}</span>` : ""}
-      <span class="id">#${s.id}</span></div>
+      <span class="id" title="#${s.id}">${srcHtml(s.id)}</span></div>
     ${spellFacts(s)}
     ${L(s.desc) ? `<div class="desc">${decorate(L(s.desc))}</div>` : ""}
     ${s.condition ? `<div class="desc"><b>${tr("習得条件", "Unlock")}:</b> ${esc(L(s.condition))}</div>` : ""}
@@ -307,7 +340,7 @@ function treeView(nodes, lookup, opts = {}) {
     tipReg.set(key, isSpell ? spellTip(s) : tipCard({
       kind: opts.training ? tr("鍛練", "Training") : tr("スキル", "Skill"), kc: "k-skill",
       title: parts.length > 1 ? `<span class="tip-pre">${esc(parts[0])}</span>${esc(parts.slice(1).join(":"))}` : esc(full),
-      id: `#${n.id}`, meta: [s.cost != null ? `${tr("取得コスト", "Cost")} <b>${s.cost}</b> pt` : "", s.shared ? tr("他キャラと共通", "Shared with other characters") : ""].filter(Boolean),
+      id: n.id, meta: [s.cost != null ? `${tr("取得コスト", "Cost")} <b>${s.cost}</b> pt` : "", s.shared ? tr("他キャラと共通", "Shared with other characters") : ""].filter(Boolean),
       body: decorate(L(s.desc)) }));
     return `<div class="node${isSpell ? " spell-node" : ""}${s.shared ? " shared" : ""}" data-id="${n.id}"${fam} data-jump="${isSpell ? "sp" : "sk"}-${n.id}"
       data-tip="${key}" style="left:${n.col * W}px;top:${n.row * H}px">${label}<span class="c">${s.cost ?? ""}</span></div>`;
@@ -925,6 +958,7 @@ Promise.all(FILES.map((f) => fetch(`data/${f}.json`, { cache: "no-cache" }).then
   for (const s of D.learnables) D.spellById.set(s.id, s);
   D.skillById = new Map(D.characters.flatMap((c) => c.skills.map((k) => [k.id, k])));
   for (const k of D.training.skills) D.skillById.set(k.id, k);
+  D.src = buildSources();
   for (const b of D.buffs) { buffIndex.set(b.name.ja, b); buffIndex.set(b.name.en, b); }
   route();
 }).catch((err) => {

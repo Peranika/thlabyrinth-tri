@@ -82,7 +82,8 @@ details > summary { cursor: pointer; color: var(--muted); }
 .spell.flash { border-color: var(--accent); box-shadow: 0 0 0 2px #e0607e55; }
 .spell .name { font-weight: 700; font-size: 15px; }
 .spell .head { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
-.spell .id { color: var(--muted); font-size: 11px; margin-left: auto; }
+.spell .id { color: var(--muted); font-size: 11px; margin-left: auto; text-align: right; max-width: 55%; }
+.spell .id a { color: inherit; } .spell .id a:hover { color: var(--accent2); }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: 1px 12px; font-size: 13px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; }
