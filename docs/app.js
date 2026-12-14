@@ -1,7 +1,7 @@
 "use strict";
 /* 東方の迷宮tri データベース — 静的 SPA。データは data/*.json (tools/extract.py で生成) */
 
-const FILES = ["characters", "enemies", "enemySpells", "learnables", "training", "commonActions", "buffs", "items", "equips", "meta"];
+const FILES = ["characters", "enemies", "enemySpells", "learnables", "training", "commonActions", "buffs", "items", "equips", "meta", "patches"];
 const D = {};
 let lang = localStorage.getItem("lang") || "ja";
 const app = document.getElementById("app");
@@ -63,6 +63,10 @@ function spellTip(s) {
   return tipCard({ kind: s.cat || "スペル", kc: "k-spell", title: esc(L(s.name)), id: `#${s.id}`, meta,
     extra: spellFacts(s, true), body: L(s.desc) ? decorate(L(s.desc)) : "" });
 }
+function skillTip(k) {
+  return tipCard({ kind: k.id >= 7000 ? "鍛練" : "スキル", kc: "k-skill", title: esc(L(k.name)), id: `#${k.id}`, meta: [`コスト <b>${k.cost}</b>`],
+    body: decorate(L(k.desc)) });
+}
 function buffTip(n) {
   const b = buffDesc(n);
   return b && tipCard({ kind: "効果", kc: "k-buff", title: esc(L(b.name) || n), body: esc(L(b.desc)) });
@@ -70,6 +74,7 @@ function buffTip(n) {
 function tipHtml(key) {
   if (key.startsWith("b:")) return buffTip(key.slice(2));
   if (key.startsWith("s:")) { const s = D.spellById.get(+key.slice(2)); return s && spellTip(s); }
+  if (key.startsWith("k:")) { const k = D.skillById.get(+key.slice(2)); return k && skillTip(k); }
   return tipReg.get(key);
 }
 function showTip(el) {
@@ -238,6 +243,7 @@ function pageHome() {
     <a class="card" href="#/learn"><div class="t">習得スペル</div><div class="s">${D.learnables.length}種</div></a>
     <a class="card" href="#/training"><div class="t">鍛練ツリー</div><div class="s">${D.training.skills.length}スキル</div></a>
     <a class="card" href="#/buffs"><div class="t">バフ・状態異常</div><div class="s">${D.buffs.length}件</div></a>
+    <a class="card" href="#/patches"><div class="t">パッチノート</div><div class="s">${D.patches.length}版 / 最新 ver${D.patches[0]?.ver || "-"}</div></a>
     <a class="card" href="#/about"><div class="t">凡例・注意事項</div><div class="s">数値の読み方</div></a>
   </div>
   <h2>共通行動</h2><div class="spells">${D.commonActions.map((s) => spellCard(s)).join("")}</div>`;
@@ -663,7 +669,7 @@ function pageBuffs() {
   return h`<h1>バフ・状態異常</h1>
   <div class="toolbar"><input id="f" placeholder="名前・説明で絞り込み"></div>
   <table class="list" id="list"><thead><tr><th>名前</th><th>説明</th></tr></thead><tbody>
-  ${D.buffs.map((b) => h`<tr data-q="${esc(L(b.name) + L(b.desc))}"><td class="nowrap">${esc(L(b.name))}</td><td class="desc-cell">${esc(L(b.desc))}</td></tr>`).join("")}
+  ${D.buffs.map((b) => h`<tr id="bf-${b.id}" data-q="${esc(L(b.name) + L(b.desc))}"><td class="nowrap">${esc(L(b.name))}</td><td class="desc-cell">${esc(L(b.desc))}</td></tr>`).join("")}
   </tbody></table>`;
 }
 function pageAbout() {
@@ -702,6 +708,57 @@ function pageAbout() {
   <p>行動パターン文中の技名と Spell.tsv の名前を照合して自動で紐付けています。誤対応の可能性があります。</p>`;
 }
 
+// ---- パッチノート (ReadMe の更新履歴。名前は tools/patches.py でデータと照合済み)
+const PATCH_TAG = { 追加: "add", Addition: "add", バグ: "bug", Bugfix: "bug", QoL: "qol", システム: "sys", System: "sys", 仕様変更: "sys",
+  Functionality: "sys", バランス調整: "bal", バランス: "bal", Balance: "bal", ボス調整: "bal", "Boss Balance": "bal" };
+function patchLink(g) {
+  const enc = encodeURIComponent;
+  const href = { sp: `#/char/${g.c}?sp-${g.id}`, sk: `#/char/${g.c}?sk-${g.id}`, ls: `#/learn?sp-${g.id}`, tr: `#/training?sk-${g.id}`,
+    ca: `#/?sp-${g.id}`, eq: `#/equip/${g.id}`, it: `#/drops?item=${g.id}`, en: `#/enemy/${g.id}`, es: `#/enemy/${g.e}?sp-${g.id}`,
+    bf: `#/buffs?bf-${g.id}`, "?": `#/search/${enc(canon(g.s))}` }[g.k];
+  const tip = { sp: "s:", ls: "s:", ca: "s:", es: "s:", sk: "k:", tr: "k:" }[g.k];
+  const dt = g.k === "bf" ? ` data-tip="b:${esc(g.s.slice(1, -1))}"` : tip ? ` data-tip="${tip}${g.id}"` : "";
+  return `<a class="pl pl-${g.k}" href="${href}"${dt}${g.k === "?" ? ' title="同名が複数あるため検索結果へ"' : ""}>${esc(g.s)}</a>`;
+}
+const patchHtml = (segs) => segs.map((g) => (typeof g === "string" ? decorate(g) : patchLink(g))).join("");
+const patchPlain = (segs) => segs.map((g) => (typeof g === "string" ? g : g.s)).join("");
+function patchItem(b) {
+  // 日本語の「対象　　説明」形式は対象部分を見出しとして分ける
+  let head = [], body = b.text;
+  const i = b.text.findIndex((g) => typeof g === "string" && /[\u3000 ]{2,}/.test(g));
+  if (i >= 0 && patchPlain(b.text.slice(0, i)).length + b.text[i].search(/[\u3000 ]{2,}/) > 0) {
+    const g = b.text[i], m = /[\u3000 ]{2,}/.exec(g);
+    head = [...b.text.slice(0, i), g.slice(0, m.index)];
+    body = [g.slice(m.index + m[0].length), ...b.text.slice(i + 1)];
+  }
+  const q = [b.tag, patchPlain(b.text), ...b.notes.map(patchPlain)].join(" ");
+  return h`<li class="pi" data-q="${esc(q)}"><span class="ptag t-${PATCH_TAG[b.tag] || "etc"}">${esc(b.tag)}</span>
+    <div class="pbody">${head.length ? `<span class="psub">${patchHtml(head)}</span>` : ""}${patchHtml(body)}
+    ${b.notes.map((n) => `<div class="pnote">${patchHtml(n)}</div>`).join("")}</div></li>`;
+}
+function pagePatches() {
+  const P = D.patches, vid = (p) => `v-${p.demo ? "demo" : ""}${p.ver}`;
+  const label = (p) => `${p.demo ? (lang === "en" ? "Demo " : "体験版 ") : ""}ver${p.ver}`;
+  return h`<h1>パッチノート</h1>
+  <p class="sub">ゲーム同梱の ReadMe (更新履歴) から抽出。スペル・スキル・装備・アイテム・敵・バフ名は各ページへリンクしています（自動照合のため誤対応の可能性あり）。</p>
+  <div class="toolbar"><input id="f" placeholder="本文で絞り込み (例: バグ, マスタースパーク)"></div>
+  <div class="ptoc">${P.map((p) => `<a href="#" data-jump="${vid(p)}">${esc(label(p))}</a>`).join("")}</div>
+  <div id="list">${P.map((p) => {
+    const blocks = p[lang]?.length ? p[lang] : p.ja.length ? p.ja : p.en;
+    const fb = !p[lang]?.length && blocks.length ? `<p class="muted small">${lang === "en" ? "(No English notes for this version)" : "(この版の日本語の記載なし)"}</p>` : "";
+    const out = [];
+    let ul = [];
+    const flush = () => { if (ul.length) out.push(`<ul class="plist">${ul.join("")}</ul>`); ul = []; };
+    for (const b of blocks) {
+      if (b.t === "item") { ul.push(patchItem(b)); continue; }
+      flush();
+      out.push(`<div class="${b.foot ? "pfoot" : "ppara"}" data-q="${esc(b.lines.map(patchPlain).join(" "))}">${b.lines.map(patchHtml).join("<br>")}</div>`);
+    }
+    flush();
+    return h`<section class="patch" id="${vid(p)}"><h2>${esc(label(p))} <span class="pdate">${p.date}</span></h2>${fb}${out.join("")}</section>`;
+  }).join("")}</div>`;
+}
+
 function pageSearch(q) {
   q = decodeURIComponent(q || "").trim().toLowerCase();
   if (!q) return "<p>検索語を入力してください</p>";
@@ -728,7 +785,7 @@ function route() {
   const seg = path.split("/").filter(Boolean);
   const pages = { "": pageHome, chars: pageChars, char: pageChar, bosses: pageBosses, boss: pageBoss, learn: pageLearn,
     enemies: pageEnemies, enemy: pageEnemy, equips: pageEquips, equip: pageEquip, drops: pageDrops,
-    training: pageTraining, buffs: pageBuffs, about: pageAbout, search: pageSearch };
+    training: pageTraining, buffs: pageBuffs, patches: pagePatches, about: pageAbout, search: pageSearch };
   const fn = pages[seg[0] || ""] || pageHome;
   const params = new URLSearchParams(anchor && anchor.includes("=") ? anchor : "");
   hideTip(); tipReg.clear();
@@ -813,6 +870,8 @@ Promise.all(FILES.map((f) => fetch(`data/${f}.json`, { cache: "no-cache" }).then
   for (const s of D.enemySpells) D.spellById.set(s.id, s);
   for (const c of D.characters) for (const s of c.spells) D.spellById.set(s.id, s);
   for (const s of D.learnables) D.spellById.set(s.id, s);
+  D.skillById = new Map(D.characters.flatMap((c) => c.skills.map((k) => [k.id, k])));
+  for (const k of D.training.skills) D.skillById.set(k.id, k);
   for (const b of D.buffs) { buffIndex.set(b.name.ja, b); buffIndex.set(b.name.en, b); }
   route();
 }).catch((err) => {

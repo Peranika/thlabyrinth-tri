@@ -228,3 +228,26 @@ ul.fx b { color: #fff; font-weight: 700; }
 table.res.stat { table-layout: fixed; }
 .tip-cond { color: #8fc7ff; font-size: 12.5px; }
 .tip-cond span { display: inline-block; margin-right: 8px; padding: 0 6px; border-radius: 4px; font-size: 11px; color: #111; background: #8fc7ff; font-weight: 700; }
+
+/* パッチノート */
+.ptoc { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.ptoc a { padding: 1px 9px; border-radius: 999px; font-size: 12px; background: var(--panel2); border: 1px solid var(--line); }
+.patch h2 { scroll-margin-top: calc(var(--hh) + 12px); }
+.pdate { font-size: 13px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+.plist { list-style: none; padding: 0; margin: 6px 0 12px; }
+.pi { display: flex; gap: 10px; align-items: flex-start; padding: 6px 4px; border-bottom: 1px solid #383838; line-height: 1.65; }
+.pbody { flex: 1; min-width: 0; }
+.psub { font-weight: 700; margin-right: 10px; }
+.pnote { color: var(--muted); font-size: 13px; padding-left: 10px; border-left: 2px solid var(--line); margin-top: 3px; }
+.ptag { flex: none; width: 84px; text-align: center; padding: 0 6px; border-radius: 4px; font-size: 11px; line-height: 20px; margin-top: 3px;
+  --tc: var(--muted); color: var(--tc); border: 1px solid color-mix(in srgb, var(--tc) 50%, transparent); background: color-mix(in srgb, var(--tc) 10%, transparent); }
+.ptag.t-add { --tc: var(--good); } .ptag.t-bug { --tc: var(--accent); } .ptag.t-bal { --tc: var(--accent2); }
+.ptag.t-qol { --tc: #6fd6c8; } .ptag.t-sys { --tc: #c9a8ff; }
+.ppara { margin: 14px 0 4px; padding: 6px 12px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); line-height: 1.7; }
+.pfoot { margin: 8px 0; color: var(--muted); font-size: 13px; }
+a.pl { border-bottom: 1px dotted var(--accent2); }
+a.pl:hover { text-decoration: none; border-bottom-style: solid; }
+a.pl-bf { color: var(--warn); border-bottom-color: #f0c06088; }
+a.pl-en, a.pl-es { color: #ff9eb3; border-bottom-color: #ff9eb388; }
+a.pl-eq, a.pl-it { color: var(--good); border-bottom-color: #7fd49a88; }
+a.pl-\? { color: var(--muted); }

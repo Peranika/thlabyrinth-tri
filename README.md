@@ -8,6 +8,7 @@
 - サブ装備 160種 / メイン装備: ソート・絞り込み可能な表、ドロップ元の逆引き
 - ドロップテーブル
 - 習得スペル・鍛練ツリー・バフ/状態異常一覧
+- パッチノート: ReadMe の更新履歴を整形し、スペル・スキル・装備・敵・バフ名を各ページへリンク
 - 日本語 / 英語のデータ表記切替
 
 ## 構成
@@ -15,6 +16,7 @@
 ```
 tools/extract.py         ゲームデータ → docs/data/*.json の抽出スクリプト
 tools/exe_enemies.py     exe の逆アセンブルによる敵データ抽出 (pefile, capstone)
+tools/patches.py         ReadMe_{JP,EN}.txt の更新履歴 → パッチノート (名前をデータと照合してリンク)
 tools/dxa.py             DxLib アーカイブ (.dxa v8) 読み出し
 tools/extract_images.py  立ち絵・敵画像 → docs/img/ (Pillow。既定では git 管理外)
 docs/              GitHub Pages で公開する静的サイト (ビルド不要)
@@ -30,7 +32,7 @@ docs/              GitHub Pages で公開する静的サイト (ビルド不要)
 python tools/extract.py "D:\SteamLibrary\steamapps\common\Labyrinth of Touhou Tri"
 ```
 
-引数を省略すると上記パスを使う。読み込むのは `Content/txt1/{JP,EN}/*.tsv` と `Content/data1/SkillTree/*.csv` のみ。
+引数を省略すると上記パスを使う。読み込むのは `Content/txt1/{JP,EN}/*.tsv`、`Content/data1/SkillTree/*.csv`、`ReadMe_{JP,EN}.txt` (更新履歴) など。
 ゲーム本体のファイルはリポジトリに含めない。
 
 ## ローカル確認

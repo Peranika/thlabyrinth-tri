@@ -9,6 +9,7 @@
   txt1/{JP,EN}/*.tsv  UTF-16LE の表。行番号 (1 始まり) がそのまま ID。
   data1/SkillTree/NN_M.csv  キャラ NN の固有スキルツリー
   data1/SkillTree/00_T.csv  鍛練スキルツリー
+ReadMe_{JP,EN}.txt の更新履歴はパッチノートとして tools/patches.py で解析する。
 敵のステータス値・スペルのバフ効果量などは実行ファイル内にハードコードされており、ここでは扱わない。
 """
 from __future__ import annotations
@@ -559,9 +560,12 @@ def main():
     root = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_GAME
     g = Game(root)
     data = build(g)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import patches
+    data["patches"] = patches.build_patches(root, data)
     os.makedirs(OUT_DIR, exist_ok=True)
     for key in ("characters", "learnables", "training", "commonActions",
-                "enemySpells", "enemies", "items", "equips", "buffs", "meta"):
+                "enemySpells", "enemies", "items", "equips", "buffs", "meta", "patches"):
         with open(os.path.join(OUT_DIR, f"{key}.json"), "w", encoding="utf-8") as f:
             json.dump(data[key], f, ensure_ascii=False, separators=(",", ":"))
     print("characters", len(data["characters"]),
@@ -570,7 +574,7 @@ def main():
           "learnables", len(data["learnables"]),
           "enemies", len(data["enemies"]), "equips", len(data["equips"]["sub"]), "items", len(data["items"]),
           "enemySpells", len(data["enemySpells"]),
-          "buffs", len(data["buffs"]))
+          "buffs", len(data["buffs"]), "patches", len(data["patches"]))
 
 
 if __name__ == "__main__":
