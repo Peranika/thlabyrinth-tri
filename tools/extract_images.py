@@ -52,8 +52,12 @@ def save_icons(data: bytes):
 
 # タイトルロゴ: 「東」の範囲と、その塗り (青紫の文字本体) の中の 1 点 (ロゴ画像上の座標)
 LOGO = "Title/00.png"
-LOGO_EAST_BOX = (95, 75, 355, 395)
+LOGO_EAST_BOX = (0, 75, 355, 395)  # 左払いの先の渦と葉の意匠まで含む
 LOGO_EAST_SEED = (200, 300)
+LOGO_OUTLINE = 7  # 縁取りの最大幅 (px)
+LOGO_RING = 3  # 格子の隙間の縁として残す幅 (px)
+LOGO_BAND = 4  # 縁取りを補修する幅 (塗りからの距離 px)
+LOGO_OUTLINE_COLOR = (70, 0, 73, 255)  # ロゴの縁取りの色
 
 
 def _flood(w: int, h: int, starts, ok) -> Image.Image:
@@ -70,28 +74,55 @@ def _flood(w: int, h: int, starts, ok) -> Image.Image:
 
 
 def save_favicon(data: bytes):
-    """ロゴの「東」だけを切り抜く。
+    """ロゴの「東」だけを切り抜く (背景の渦・光・田の格子の隙間は透明にする)。
 
-    背景の渦 (マゼンタ) と文字は重なっているため矩形では切れない。文字の塗り (緑成分が高い青紫) と
-    縁取り (暗色) を「文字らしい画素」とし、塗りの 1 点から繋がる領域を取る → 囲まれた穴を埋める →
-    オープニングで細い渦の線を削る → 最大の連結部分だけ残す、の順でマスクを作る。
+    背景の渦と文字は重なっているため矩形や輪郭線の塗りつぶしでは切れない。色で次の 3 種を見分ける:
+      塗り   不透明で 青 ≧ 赤 + 5 (青紫〜ラベンダー。内側のピンクのハイライトも含む) か、白〜灰色 (渦の意匠)
+      縁取り 不透明でほぼ緑成分のない暗紫 (70, 0, 73) 付近
+      背景   ピンクの光 (赤 > 青) や半透明の画素
+    塗りの 1 点から繋がる塗りを核とし、そこから LOGO_OUTLINE px 以内の縁取りを足す。
+    塗りに囲まれた領域 (田の格子の隙間など) は、塗りから LOGO_RING px を縁として残し内側を透明にする。
     """
     im = Image.open(io.BytesIO(data)).convert("RGBA").crop(LOGO_EAST_BOX)
     w, h = im.size
     px = im.load()
 
-    def glyph(x, y):
+    def fill(x, y):
         r, g, b, a = px[x, y]
-        return a > 200 and (g >= 100 or (r * 299 + g * 587 + b * 114) / 1000 < 60)
+        # 青紫〜ラベンダーの塗り、または渦・葉の意匠の白〜灰色 (無彩色)
+        return a >= 250 and (b - r >= 5 or (abs(r - g) <= 12 and abs(b - r) <= 12 and g >= 50))
+
+    def outline(x, y):
+        r, g, b, a = px[x, y]
+        return a >= 253 and g <= 40 and (r * 299 + g * 587 + b * 114) / 1000 < 110
 
     seed = (LOGO_EAST_SEED[0] - LOGO_EAST_BOX[0], LOGO_EAST_SEED[1] - LOGO_EAST_BOX[1])
-    body = _flood(w, h, [seed], glyph).load()
+    core = _flood(w, h, [seed], fill)
+    allowed = Image.new("L", (w, h), 0)
+    # 塗りの外へは縁取り色の画素だけを辿る (塗りと同系色の光を取り込まないため)
+    allowed.putdata([255 if outline(x, y) else 0 for y in range(h) for x in range(w)])
+    allowed = ImageChops.lighter(allowed, core)
+    mask = core
+    for _ in range(LOGO_OUTLINE):  # 塗りから届く範囲だけ縁取りを広げる (測地的膨張)
+        mask = ImageChops.multiply(mask.filter(ImageFilter.MaxFilter(3)), allowed)
+    cp = core.load()
     edge = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
-    outside = _flood(w, h, edge, lambda x, y: not body[x, y])
-    mask = outside.point(lambda v: 0 if v else 255).filter(ImageFilter.MinFilter(7)).filter(ImageFilter.MaxFilter(7))
+    outside = _flood(w, h, edge, lambda x, y: not cp[x, y])
+    hole = ImageChops.invert(ImageChops.lighter(core, outside))
+    hole_core = hole.filter(ImageFilter.MinFilter(LOGO_RING * 2 + 1))
+    # 縁取りの補修: 塗りの周囲 LOGO_BAND px は必ず縁取りにする。元画像で縁取りが光と混ざって
+    # 拾えなかった画素 (塗りでも縁取りでもないもの) は縁取り色で塗る
+    band = ImageChops.subtract(core.filter(ImageFilter.MaxFilter(LOGO_BAND * 2 + 1)), core)
+    bp, ap = band.load(), allowed.load()
+    for y in range(h):
+        for x in range(w):
+            if bp[x, y] and not ap[x, y]:
+                px[x, y] = LOGO_OUTLINE_COLOR
+    mask = ImageChops.lighter(mask, band)
+    mask = ImageChops.subtract(ImageChops.lighter(mask, hole), hole_core)
     mp = mask.load()
-    mask = _flood(w, h, [seed], lambda x, y: mp[x, y] > 0)
-    mask = mask.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.7))
+    mask = _flood(w, h, [seed], lambda x, y: mp[x, y] > 0)  # 離れた小片を除く
+    mask = mask.filter(ImageFilter.GaussianBlur(0.6))
     im.putalpha(ImageChops.multiply(mask, im.getchannel("A")))
     im = im.crop(im.getbbox())
     side = max(im.size)
